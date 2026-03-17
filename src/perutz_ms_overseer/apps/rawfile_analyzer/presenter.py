@@ -1,0 +1,56 @@
+import pathlib
+
+from perutz_ms_overseer.apps.interface import AppPresenterInterface
+from perutz_ms_overseer.apps.rawfile_analyzer.model import RawfileAnalyzerModel
+from perutz_ms_overseer.apps.rawfile_analyzer.view import RawfileAnalyzerView
+
+
+class RawfileAnalyzerPresenter(AppPresenterInterface):
+    model: RawfileAnalyzerModel
+    view: RawfileAnalyzerView
+
+    def __init__(self):
+        self.model = RawfileAnalyzerModel()
+        self.view = RawfileAnalyzerView()
+        self._setup_view_connections()
+
+    def apply_settings(self, settings: dict) -> None:
+        self.model.apply_settings(settings)
+
+    def update_project_path(self, path: pathlib.Path):
+        if not path.exists():
+            return
+        _rawfile_directory = path / self.model.root_directory_rawfile_subdir
+        if not _rawfile_directory.exists():
+            _rawfile_directory = path
+        self._update_rawfile_dir(_rawfile_directory)
+
+    def _setup_view_connections(self):
+        self.view.rawfile_dir_selected.connect(self._update_rawfile_dir)
+        self.view.create_metadata_table_requested.connect(self._create_metadata_table)
+
+    def _update_rawfile_dir(self, path: pathlib.Path):
+        self.model.raw_directory = path
+        self.view.set_rawfile_dir(path)
+
+    def _create_metadata_table(self):
+        self.model.scan_directory()
+        if not self.model.raw_files:
+            self.view.show_error("No rawfiles found in selected directory.")
+            return
+        self.model.export_metadata()
+        self.view.show_info("Metadata table created in rawfile directory.")
+
+
+if __name__ == "__main__":
+    import sys
+
+    from PySide6.QtWidgets import QApplication
+
+    qt_application = QApplication(sys.argv)
+
+    main_app = RawfileAnalyzerPresenter()
+    main_app.apply_settings({})
+    main_app.view.show()
+
+    qt_application.exec()

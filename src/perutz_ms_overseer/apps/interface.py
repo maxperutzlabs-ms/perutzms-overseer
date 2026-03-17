@@ -1,0 +1,23 @@
+import pathlib
+from abc import ABC, abstractmethod
+from typing import Protocol, Self
+
+from PySide6.QtWidgets import QWidget
+
+
+class AppSettingsInterface(Protocol):
+    @classmethod
+    def from_dict(cls, data: dict) -> Self: ...
+    def update_from_dict(self, data: dict) -> None: ...
+
+
+class AppPresenterInterface(ABC):
+    view: QWidget
+
+    @abstractmethod
+    def apply_settings(self, settings: dict):
+        pass
+
+    @abstractmethod
+    def update_project_path(self, path: pathlib.Path):
+        pass

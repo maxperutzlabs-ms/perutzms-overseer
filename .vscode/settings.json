@@ -1,0 +1,18 @@
+{
+    "[python]": {
+        "editor.formatOnSave": true,
+        "editor.codeActionsOnSave": {
+            "source.organizeImports": "explicit",
+            "source.fixAll": "explicit",
+        },
+        "editor.rulers": [
+            88
+        ],
+        "editor.defaultFormatter": "charliermarsh.ruff"
+    },
+    "ruff.organizeImports": true,
+    "ruff.lint.enable": true,
+    "flake8.enabled": false,
+    "python.analysis.typeCheckingMode": "off",
+    "mypy-type-checker.ignorePatterns": [],
+}
