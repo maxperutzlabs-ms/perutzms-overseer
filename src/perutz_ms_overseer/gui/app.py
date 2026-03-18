@@ -1,4 +1,4 @@
-import importlib.resources as pkg_resources
+﻿import importlib.resources as pkg_resources
 import logging
 import pathlib
 import sys
@@ -19,9 +19,10 @@ from perutz_ms_overseer.apps.project_archivist.presenter import (
 )
 from perutz_ms_overseer.apps.project_manager.presenter import ProjectManagerPresenter
 from perutz_ms_overseer.apps.rawfile_analyzer.presenter import RawfileAnalyzerPresenter
-from perutz_ms_overseer.config import load_user_config
+from perutz_ms_overseer.config import load_user_config, setup_file_logging
 from perutz_ms_overseer.overseer_app.presenter import OverseerPresenter
 from perutz_ms_overseer.resources import icons
+from perutz_ms_overseer.widgets.log_handler import QtLogHandler
 
 LOGGER = logging.getLogger(__name__)
 
@@ -59,6 +60,11 @@ IconPushButton {
     padding-right: 1px;
     text-align: center;
 }
+LogPanel QTextEdit {
+    background-color: #FFFFFF;
+    border: none;
+    border-radius: 4px;
+}
 """
 
 
@@ -79,6 +85,10 @@ APP_LIST: dict[str, tuple[type[AppPresenterInterface], str]] = {
 
 
 def main():
+    # Setup logging before anything else logs
+    logging.basicConfig(level=logging.DEBUG)
+    setup_file_logging()
+
     main_app = QApplication(sys.argv)
     qt_material.apply_stylesheet(
         main_app, theme="light_blue.xml", invert_secondary=True
@@ -94,6 +104,14 @@ def main():
     main_window.view.setAttribute(Qt.WA_StyledBackground, True)  # Enable stylesheet
     main_window.view.setStyleSheet(STYLE_SHEET)
     main_window.view.show()
+
+    # Wire the Qt log handler to the log panel
+    qt_handler = QtLogHandler()
+    qt_handler.setLevel(logging.INFO)
+    qt_handler.signals.record_received.connect(main_window.view.log_panel.append_record)
+    logging.getLogger().addHandler(qt_handler)
+
+    LOGGER.info(f"Perutz-MS Overseer v{APP_VERSION} launched.")
 
     # Load user config (creates appdata dir and default config on first run)
     user_config = load_user_config()
@@ -132,6 +150,4 @@ def _create_project_path_updater(
 
 
 if __name__ == "__main__":
-    logging.basicConfig(level=logging.DEBUG)
-    LOGGER.info("Starting Perutz-MS Overseer v%s", APP_VERSION)
     main()

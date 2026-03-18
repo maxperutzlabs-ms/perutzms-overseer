@@ -1,5 +1,6 @@
-import dataclasses
+﻿import dataclasses
 import logging
+import logging.handlers
 import pathlib
 
 import platformdirs
@@ -10,11 +11,36 @@ from perutz_ms_overseer import __version__ as APP_VERSION
 APPNAME = "perutzms-overseer"
 logger = logging.getLogger(__name__)
 
+_LOG_FILE_MAX_BYTES = 2 * 1024 * 1024  # 2 MB
+_LOG_FILE_BACKUP_COUNT = 1
+_FILE_LOG_FORMATTER = logging.Formatter(
+    "%(asctime)s  %(levelname)-8s  %(name)s - %(message)s",
+    datefmt="%Y-%m-%d %H:%M:%S",
+)
+
 
 def get_config_dir() -> pathlib.Path:
     major, minor, *_ = APP_VERSION.split(".")
     base = pathlib.Path(platformdirs.user_data_dir(APPNAME, appauthor=False))
     return base / f"{major}.{minor}"
+
+
+def get_log_path() -> pathlib.Path:
+    return get_config_dir() / "overseer.log"
+
+
+def setup_file_logging() -> None:
+    """Attach a rotating file handler to the root logger."""
+    get_config_dir().mkdir(parents=True, exist_ok=True)
+    handler = logging.handlers.RotatingFileHandler(
+        get_log_path(),
+        maxBytes=_LOG_FILE_MAX_BYTES,
+        backupCount=_LOG_FILE_BACKUP_COUNT,
+        encoding="utf-8",
+    )
+    handler.setLevel(logging.DEBUG)
+    handler.setFormatter(_FILE_LOG_FORMATTER)
+    logging.getLogger().addHandler(handler)
 
 
 def user_config_path() -> pathlib.Path:

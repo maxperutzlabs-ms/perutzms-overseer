@@ -1,16 +1,19 @@
+﻿from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QHBoxLayout,
     QListWidget,
+    QSplitter,
     QStackedWidget,
     QVBoxLayout,
     QWidget,
 )
 
+from perutz_ms_overseer.overseer_app.log_panel import LogPanel
+
 
 class AppContainerWidget(QStackedWidget):
     def __init__(self):
         super().__init__()
-        # self.setContentsMargins(5, 5, 5, 5)
 
 
 class OverseerView(QWidget):
@@ -24,7 +27,23 @@ class OverseerView(QWidget):
         self.Height = int(0.618 * self.Width)
         self.resize(self.Width, self.Height)
 
-        # Create the three main windows
+        # Create the main layout
+        main_layout = QHBoxLayout()
+        self.left_layout = QVBoxLayout()
+        self.right_layout_splitter = QSplitter(Qt.Vertical)
+        self.right_layout_splitter.setChildrenCollapsible(False)
+        self.right_layout_splitter.setHandleWidth(8)
+
+        # Create right top area: project manager + app container in a plain widget
+        right_top_container = QWidget()
+        right_top_container.setAttribute(Qt.WA_StyledBackground, True)
+        right_top_container.setObjectName("AppTopArea")
+        right_top_container.setStyleSheet("#AppTopArea { background: transparent; }")
+
+        right_top_layout = QVBoxLayout(right_top_container)
+        right_top_layout.setContentsMargins(0, 0, 0, 0)
+
+        # Create the four widgets
         self.app_toolbar = QListWidget()
         self.app_toolbar.setFixedWidth(160)
 
@@ -32,20 +51,22 @@ class OverseerView(QWidget):
         self.project_manager_container.setMinimumHeight(125)
 
         self.app_container = AppContainerWidget()
-        self.app_container.setMinimumHeight(125)
+        self.app_container.setMinimumHeight(250)
 
-        # Define the layout
-        main_layout = QHBoxLayout()
-        left_layout = QVBoxLayout()
-        right_layout = QVBoxLayout()
+        self.log_panel = LogPanel()
+        self.log_panel.setMinimumHeight(65)
 
-        main_layout.addLayout(left_layout, stretch=1)
-        main_layout.addLayout(right_layout, stretch=4)
+        # Assemble layouts
+        main_layout.addLayout(self.left_layout, stretch=1)
+        main_layout.addWidget(self.right_layout_splitter, stretch=4)
 
-        left_layout.addWidget(self.app_toolbar)
+        self.left_layout.addWidget(self.app_toolbar)
+        self.right_layout_splitter.addWidget(right_top_container)
+        self.right_layout_splitter.addWidget(self.log_panel)
+        self.right_layout_splitter.setSizes([self.Height - 95, 95])
 
-        right_layout.addWidget(self.project_manager_container, stretch=1)
-        right_layout.addWidget(self.app_container, stretch=9)
+        right_top_layout.addWidget(self.project_manager_container, stretch=1)
+        right_top_layout.addWidget(self.app_container, stretch=9)
 
         self.setLayout(main_layout)
 
