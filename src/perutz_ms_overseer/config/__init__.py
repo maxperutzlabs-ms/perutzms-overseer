@@ -6,9 +6,8 @@ import pathlib
 import platformdirs
 import yaml
 
-from perutz_ms_overseer import __version__ as APP_VERSION
-
 APPNAME = "perutzms-overseer"
+APPAUTHOR = "perutzms"
 logger = logging.getLogger(__name__)
 
 _LOG_FILE_MAX_BYTES = 2 * 1024 * 1024  # 2 MB
@@ -19,19 +18,17 @@ _FILE_LOG_FORMATTER = logging.Formatter(
 )
 
 
-def get_config_dir() -> pathlib.Path:
-    major, minor, *_ = APP_VERSION.split(".")
-    base = pathlib.Path(platformdirs.user_data_dir(APPNAME, appauthor=False))
-    return base / f"{major}.{minor}"
+def get_config_path() -> pathlib.Path:
+    return platformdirs.user_config_path(APPNAME, APPAUTHOR) / "config.yaml"
 
 
 def get_log_path() -> pathlib.Path:
-    return get_config_dir() / "overseer.log"
+    return platformdirs.user_log_path(APPNAME, APPAUTHOR) / "overseer.log"
 
 
 def setup_file_logging() -> None:
     """Attach a rotating file handler to the root logger."""
-    get_config_dir().mkdir(parents=True, exist_ok=True)
+    get_log_path().parent.mkdir(parents=True, exist_ok=True)
     handler = logging.handlers.RotatingFileHandler(
         get_log_path(),
         maxBytes=_LOG_FILE_MAX_BYTES,
@@ -43,21 +40,17 @@ def setup_file_logging() -> None:
     logging.getLogger().addHandler(handler)
 
 
-def user_config_path() -> pathlib.Path:
-    return get_config_dir() / "config.yaml"
-
-
 def ensure_user_config() -> None:
-    path = user_config_path()
-    if not path.exists():
-        path.parent.mkdir(parents=True, exist_ok=True)
-        _write_default_config(path)
-        logger.info("Created default user config at %s", path)
+    config_path = get_config_path()
+    if not config_path.exists():
+        config_path.parent.mkdir(parents=True, exist_ok=True)
+        _write_default_config(config_path)
+        logger.info(f"Created default user config at {config_path}")
 
 
 def load_user_config() -> dict:
     ensure_user_config()
-    with user_config_path().open(encoding="utf-8") as f:
+    with get_config_path().open(encoding="utf-8") as f:
         return yaml.safe_load(f) or {}
 
 
