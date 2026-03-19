@@ -1,4 +1,5 @@
 import datetime
+import logging
 import os
 import pathlib
 import re
@@ -12,6 +13,8 @@ import nbconvert.exporters
 import nbformat
 
 from perutz_ms_overseer.apps.project_archivist.settings import ProjectArchivistSettings
+
+logger = logging.getLogger(__name__)
 
 
 class ProjectArchivistModel:
@@ -61,22 +64,24 @@ class ProjectArchivistModel:
         files_for_copy = [f for f in files_for_archive if f not in files_for_zip]
         notebooks_in_archive = _select_notebook_files(files_for_archive)
 
-        print(f"Copying {len(list(files_for_copy))} files to {archive_path}")
+        logger.info("Copying %d files to %s", len(list(files_for_copy)), archive_path)
         _copy_to_destination(self.project_path, archive_path, files_for_copy)
-        print("Successfully copied files")
+        logger.info("Successfully copied files")
 
-        print(f"Converting {len(list(notebooks_in_archive))} notebooks to html.")
+        logger.info("Converting %d notebooks to html.", len(list(notebooks_in_archive)))
         notebook_html_files = _convert_notebook_to_html(notebooks_in_archive)
-        print(f"Moving html notebooks to {archive_path}")
+        logger.info("Moving html notebooks to %s", archive_path)
         _copy_to_destination(
             self.project_path, archive_path, notebook_html_files, move_files=True
         )
 
-        print(
-            f"Zipping {len(list(files_for_zip))} files, and copying to {archive_path}"
+        logger.info(
+            "Zipping %d files, and copying to %s",
+            len(list(files_for_zip)),
+            archive_path,
         )
         _zip_and_copy_to_destination(self.project_path, archive_path, files_for_zip)
-        print("Successfully zipped and copied files")
+        logger.info("Successfully zipped and copied files")
 
 
 def _select_files_from_project(

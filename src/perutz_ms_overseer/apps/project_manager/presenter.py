@@ -1,9 +1,12 @@
+import logging
 import pathlib
 from typing import Callable
 
 from perutz_ms_overseer.apps.interface import AppPresenterInterface
 from perutz_ms_overseer.apps.project_manager.model import ProjectManagerModel
 from perutz_ms_overseer.apps.project_manager.view import ProjectManagerView
+
+logger = logging.getLogger(__name__)
 
 
 class ProjectManagerPresenter(AppPresenterInterface):
@@ -38,15 +41,21 @@ class ProjectManagerPresenter(AppPresenterInterface):
             return
         try:
             self.model.create_project()
+            logger.info("Project structure created at: %s", self.model.project_path)
             self.view.show_info(
                 f"Project structure created at:\n{self.model.project_path.as_posix()}"
             )
         except Exception as e:
+            logger.error("Failed to create project structure: %s", e, exc_info=True)
             self.view.show_error(f"Failed to create project structure:\n{str(e)}")
 
     def _load_project(self):
-        print(self.model.project_path)
+        logger.debug("Loading project path: %s", self.model.project_path)
         if self.model.project_path is None or not self.model.project_path.is_dir():
+            logger.warning(
+                "Cannot load project, invalid project path selected: %s",
+                self.model.project_path,
+            )
             self.view.show_error("Cannot load project, invalid project path selected")
             return
         self.view.set_active_project_label_text(

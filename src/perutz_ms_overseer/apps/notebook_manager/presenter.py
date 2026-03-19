@@ -1,9 +1,12 @@
+import logging
 import pathlib
 from typing import TypeGuard
 
 from perutz_ms_overseer.apps.interface import AppPresenterInterface
 from perutz_ms_overseer.apps.notebook_manager.model import NotebookManagerModel
 from perutz_ms_overseer.apps.notebook_manager.view import NotebookManagerView
+
+logger = logging.getLogger(__name__)
 
 
 class NotebookManagerPresenter(AppPresenterInterface):
@@ -37,9 +40,11 @@ class NotebookManagerPresenter(AppPresenterInterface):
 
     def _update_destination(self, path: pathlib.Path):
         if not path.exists():
+            logger.warning("Selected directory does not exist: %s", path)
             self.view.show_error("Selected directory does not exist")
             return
         if not path.is_dir():
+            logger.warning("Selected path is not a directory: %s", path)
             self.view.show_error("Selected path is not a directory")
             return
         if self.model.destination_directory == path:
@@ -50,7 +55,7 @@ class NotebookManagerPresenter(AppPresenterInterface):
 
     def _update_repository_path(self, path: pathlib.Path | None):
         if not self._path_is_valid(path):
-            self.view.show_error("The repository path is not valid")
+            logger.warning("The repository path is not valid: %s", path)
             return
         self.model.notebook_repository = path
         self.view.set_repository_path(path)
@@ -58,12 +63,14 @@ class NotebookManagerPresenter(AppPresenterInterface):
     def _copy_files_from_repository(self, file_paths: list[pathlib.Path]):
         """Copy a file from the repository to the destination directory."""
         if not self._path_is_valid(self.model.destination_directory):
+            logger.warning("Destination directory not set or does not exist")
             self.view.show_error("Destination directory not set or does not exist")
             return
 
         _copied_file_names = []
         for file_path in file_paths:
             if not self._path_is_valid(file_path):
+                logger.warning("Selected file does not exist: %s", file_path)
                 self.view.show_error(f"Selected file does not exist: {file_path}")
                 return
 
@@ -71,9 +78,11 @@ class NotebookManagerPresenter(AppPresenterInterface):
                 self.model.copy_file_from_repository(file_path)
                 _copied_file_names.append(file_path.name)
             except FileExistsError as error:
-                self.view.show_error(str(error))
+                logger.warning("File already exists, skipping copy: %s", error)
+                self.view.show_info(str(error))
 
         _file_names_str = ", ".join(_copied_file_names)
+        logger.info("Notebooks copied to destination: %s", _file_names_str)
         self.view.show_info(f"Notebooks copied to destination:\n{_file_names_str}")
 
     def _path_is_valid(self, path: pathlib.Path | None) -> TypeGuard[pathlib.Path]:

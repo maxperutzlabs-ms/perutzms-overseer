@@ -1,3 +1,4 @@
+import logging
 import pathlib
 from typing import TypeGuard
 
@@ -5,6 +6,8 @@ from perutz_ms_overseer.apps.fasta_manager.model import FastaManagerModel
 from perutz_ms_overseer.apps.fasta_manager.view import FastaManagerView
 from perutz_ms_overseer.apps.interface import AppPresenterInterface
 from perutz_ms_overseer.domain.github import github_file_exists
+
+logger = logging.getLogger(__name__)
 
 
 class FastaManagerPresenter(AppPresenterInterface):
@@ -52,9 +55,11 @@ class FastaManagerPresenter(AppPresenterInterface):
 
     def _update_destination(self, path: pathlib.Path):
         if not path.exists():
+            logger.warning("Selected directory does not exist: %s", path)
             self.view.show_error("Selected directory does not exist")
             return
         if not path.is_dir():
+            logger.warning("Selected path is not a directory: %s", path)
             self.view.show_error("Selected path is not a directory")
             return
         if self.model.destination_directory == path:
@@ -77,6 +82,7 @@ class FastaManagerPresenter(AppPresenterInterface):
     def _scan_destination_directory(self):
         """Scan the destination directory for FASTA files and update the view."""
         if not self._path_is_valid(self.model.destination_directory):
+            logger.warning("Destination directory not set or does not exist")
             self.view.show_error("Destination directory not set or does not exist")
             return
 
@@ -89,16 +95,23 @@ class FastaManagerPresenter(AppPresenterInterface):
     def _download_contaminants_from_github(self):
         """Download contaminants FASTA file from GitHub and save it to the destination."""
         if self.model.contaminants_url is None:
+            logger.warning("No contaminants FASTA file URL set")
             self.view.show_error("No contaminants FASTA file URL set!")
             return
         elif not github_file_exists(self.model.contaminants_url):
+            logger.error(
+                "Contaminants FASTA file not accessible on GitHub: %s",
+                self.model.contaminants_url,
+            )
             self.view.show_error("Contaminants FASTA file not accessible on GitHub")
             return
         if not self._path_is_valid(self.model.destination_directory):
+            logger.warning("Destination directory not set or does not exist")
             self.view.show_error("Destination directory not set or does not exist")
             return
         if self.model.contaminants_exist_in_destination():
-            self.view.show_error(
+            logger.warning("Contaminants file already exists in destination folder")
+            self.view.show_info(
                 "Contaminants file already exists in destination folder."
             )
             return
@@ -108,37 +121,44 @@ class FastaManagerPresenter(AppPresenterInterface):
     def _copy_files_from_repository(self, file_paths: list[pathlib.Path]):
         """Copy a file from the repository to the destination directory."""
         if not self._path_is_valid(self.model.destination_directory):
+            logger.warning("Destination directory not set or does not exist")
             self.view.show_error("Destination directory not set or does not exist")
             return
 
         for file_path in file_paths:
             if not self._path_is_valid(file_path):
+                logger.warning("Selected file does not exist: %s", file_path)
                 self.view.show_error(f"Selected file does not exist: {file_path}")
                 return
 
             try:
                 self.model.copy_file_from_repository(file_path)
             except FileExistsError as error:
-                self.view.show_error(str(error))
+                logger.warning("File already exists, skipping copy: %s", error)
+                self.view.show_info(str(error))
             finally:
                 self._scan_destination_directory()
 
     def _create_combined_fasta_with_decoy(self, filename: str):
         """Combine selected FASTA files and add decoy entries."""
         if not self._path_is_valid(self.model.destination_directory):
+            logger.warning("Destination directory not set or does not exist")
             self.view.show_error("Destination directory not set or does not exist")
             return
         selected_files = self.view.get_selected_files()
         self.model.combine_fasta(selected_files, filename, add_decoy=True)
+        logger.info("Combined FASTA file with decoys created: %s", filename)
         self.view.show_info("Combined FASTA file with decoys created.")
 
     def _create_combined_fasta_without_decoy(self, filename: str):
         """Combine selected FASTA files into a single file without decoy entries."""
         if not self._path_is_valid(self.model.destination_directory):
+            logger.warning("Destination directory not set or does not exist")
             self.view.show_error("Destination directory not set or does not exist")
             return
         selected_files = self.view.get_selected_files()
         self.model.combine_fasta(selected_files, filename, add_decoy=False)
+        logger.info("Combined FASTA file created: %s", filename)
         self.view.show_info("Combined FASTA file created.")
 
     def _path_is_valid(self, path: pathlib.Path | None) -> TypeGuard[pathlib.Path]:

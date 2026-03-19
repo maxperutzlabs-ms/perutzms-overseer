@@ -1,8 +1,11 @@
+import logging
 import pathlib
 
 from perutz_ms_overseer.apps.interface import AppPresenterInterface
 from perutz_ms_overseer.apps.rawfile_analyzer.model import RawfileAnalyzerModel
 from perutz_ms_overseer.apps.rawfile_analyzer.view import RawfileAnalyzerView
+
+logger = logging.getLogger(__name__)
 
 
 class RawfileAnalyzerPresenter(AppPresenterInterface):
@@ -36,9 +39,15 @@ class RawfileAnalyzerPresenter(AppPresenterInterface):
     def _create_metadata_table(self):
         self.model.scan_directory()
         if not self.model.raw_files:
-            self.view.show_error("No rawfiles found in selected directory.")
+            logger.warning(
+                "No rawfiles found in selected directory: %s", self.model.raw_directory
+            )
+            self.view.show_info("No rawfiles found in selected directory.")
             return
         self.model.export_metadata()
+        logger.info(
+            "Metadata table created in rawfile directory: %s", self.model.raw_directory
+        )
         self.view.show_info("Metadata table created in rawfile directory.")
 
 

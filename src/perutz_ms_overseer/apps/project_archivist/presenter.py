@@ -1,9 +1,12 @@
+import logging
 import pathlib
 from typing import TypeGuard
 
 from perutz_ms_overseer.apps.interface import AppPresenterInterface
 from perutz_ms_overseer.apps.project_archivist.model import ProjectArchivistModel
 from perutz_ms_overseer.apps.project_archivist.view import ProjectArchivistView
+
+logger = logging.getLogger(__name__)
 
 
 class ProjectArchivistPresenter(AppPresenterInterface):
@@ -49,18 +52,23 @@ class ProjectArchivistPresenter(AppPresenterInterface):
     def _on_create_archive_requested(self):
         """Handle archive creation request."""
         if not self._path_is_valid(self.model.project_path):
+            logger.warning("No valid project path selected")
             self.view.show_error("No valid project path selected.")
             return
         if not self._path_is_valid(self.model.archive_path):
+            logger.warning("No valid destination path selected")
             self.view.show_error("No valid destination path selected.")
 
+        logger.info("Archiving project, this may take a while")
         self.view.show_info("Archiving project, this may take a while.")
         try:
             self.model.archive_project()
         except Exception as e:
+            logger.error("An error occurred while archiving the project", exc_info=True)
             self.view.show_error("An error occurred while archiving the project.")
             raise e
         else:
+            logger.info("Project successfully archived at: %s", self.model.archive_path)
             self.view.show_info(
                 f"Project successfully archived at: {self.model.archive_path}."
             )
