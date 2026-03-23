@@ -1,39 +1,15 @@
+import logging
 import os
 import pathlib
 import re
 import shutil
 
-import profasta.db
+import profasta
 
 from perutz_ms_overseer.apps.fasta_manager.settings import FastaManagerSettings
 from perutz_ms_overseer.domain.github import download_github_file
 
-
-def write_combined_fasta_file(
-    fasta_paths: list[pathlib.Path], output_path: pathlib.Path, add_decoy: bool
-):
-    """Combine multiple FASTA files into a single file and write to disk.s
-
-    Args:
-        fasta_paths: List of FASTA file paths
-        output_path: Path to the output file
-        add_decoy: If True, Add decoy sequences to the output file
-    """
-    protein_dbs = []
-    for fasta_path in fasta_paths:
-        db = profasta.db.ProteinDatabase()
-        db.add_fasta(fasta_path.as_posix(), header_parser="default")
-        protein_dbs.append(db)
-
-    if os.path.exists(output_path):
-        os.remove(output_path)
-
-    for db in protein_dbs:
-        db.write_fasta(output_path, header_writer="default", append=True)
-    if add_decoy:
-        for db in protein_dbs:
-            decoy_db = profasta.create_decoy_db(db, keep_nterm_methionine=True)
-            decoy_db.write_fasta(output_path, header_writer="decoy", append=True)
+DECOY_TAG = "rev_"
 
 
 class FastaManagerModel:
@@ -110,6 +86,37 @@ class FastaManagerModel:
         if not files_for_combining:
             return
         save_file_to = self.destination_directory / fasta_filename
-        write_combined_fasta_file(
+        _write_combined_fasta_file(
             files_for_combining, save_file_to, add_decoy=add_decoy
         )
+
+
+def _write_combined_fasta_file(
+    fasta_paths: list[pathlib.Path], output_path: pathlib.Path, add_decoy: bool
+):
+    """Combine multiple FASTA files into a single file and write to disk.s
+
+    Args:
+        fasta_paths: List of FASTA file paths
+        output_path: Path to the output file
+        add_decoy: If True, Add decoy sequences to the output file
+    """
+    protein_dbs = []
+    for fasta_path in fasta_paths:
+        db = profasta.ProteinDatabase.from_fasta(fasta_path, header_parser="default")
+        protein_dbs.append(db)
+
+    if os.path.exists(output_path):
+        os.remove(output_path)
+
+    for db in protein_dbs:
+        db.write_fasta(output_path, header_writer="default", append=True)
+    if add_decoy:
+        for db in protein_dbs:
+            profasta.decoy.write_decoy_fasta(
+                db,
+                output_path,
+                append=True,
+                keep_nterm_methionine=True,
+                decoy_tag=DECOY_TAG,
+            )

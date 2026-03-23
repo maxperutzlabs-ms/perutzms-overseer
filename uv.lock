@@ -407,7 +407,7 @@ requires-dist = [
     { name = "nbconvert", specifier = ">=7.16.6" },
     { name = "pandas", specifier = ">=2.2.3" },
     { name = "platformdirs", specifier = ">=2.0" },
-    { name = "profasta", specifier = ">=0.0.5" },
+    { name = "profasta", specifier = ">=0.1.1" },
     { name = "pyapp", marker = "extra == 'dev'" },
     { name = "pyside6", specifier = ">=6.8.2.1" },
     { name = "pyyaml", specifier = ">=6.0.2" },
@@ -427,11 +427,11 @@ wheels = [
 
 [[package]]
 name = "profasta"
-version = "0.0.5"
+version = "0.1.1"
 source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/a2/7b/1275581e0ecb5634ab6aba50dd9b5a90c84bf8622b57d082e5f426e069c4/profasta-0.0.5.tar.gz", hash = "sha256:dbc6f3648f96d09ba32e692e0ccc0fd18eb84089a33f81dd10878a7a81404e63", size = 12587, upload-time = "2024-04-19T15:04:27.563Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/ec/d2/b9accbd7b299e7a7ff54e3dce5b5d8f2d33bdae3a9535e5af749d179b4c8/profasta-0.1.1.tar.gz", hash = "sha256:322fe06005e650cb779bc7d7f07eb0389a22bd476246873a2cf11249cadfb4a5", size = 40509, upload-time = "2026-03-21T13:19:34.419Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/47/28/f74c6c19e28c3130333522b1997e31ced98510616095705dc1668dfcbbab/profasta-0.0.5-py3-none-any.whl", hash = "sha256:9fe15c29079d7d0fc8a4c1749dae7115f06aabbf13e94d68d7585c98499cf1c8", size = 11889, upload-time = "2024-04-19T15:04:25.087Z" },
+    { url = "https://files.pythonhosted.org/packages/47/a5/c05e395a96e0d8f2937db490d5b4fdb9feca2e1f563239f378f697f1a001/profasta-0.1.1-py3-none-any.whl", hash = "sha256:4558fc0111867547e0f9d4dacf599bfc8972e0f5d6181f6c2b74667c02d9942f", size = 17805, upload-time = "2026-03-21T13:19:35.724Z" },
 ]
 
 [[package]]
