@@ -26,7 +26,7 @@ def main() -> None:
     wheels = list(dist_dir.glob("perutz_ms_overseer-*.whl"))
     if not wheels:
         raise RuntimeError("No wheel found in dist/ after build.")
-    wheel_path = wheels[0].resolve()
+    wheel_path = max(wheels, key=lambda w: w.stat().st_mtime).resolve()
     print(f"Wheel built: {wheel_path}")
 
     # Step 2: Build the PyApp bootstrapper via cargo
