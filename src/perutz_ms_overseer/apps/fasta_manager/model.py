@@ -9,6 +9,7 @@ import profasta
 from perutz_ms_overseer.apps.fasta_manager.settings import FastaManagerSettings
 from perutz_ms_overseer.domain.github import download_github_file
 
+logger = logging.getLogger(__name__)
 DECOY_TAG = "rev_"
 
 
@@ -42,6 +43,7 @@ class FastaManagerModel:
         _fasta_files_in_destination = []
         for file in self.destination_directory.glob("*"):
             if pattern.match(file.name):
+                _validate_ascii_in_fasta_headers(file)
                 _fasta_files_in_destination.append(file)
         self.fasta_files_in_destination = _fasta_files_in_destination
 
@@ -120,3 +122,18 @@ def _write_combined_fasta_file(
                 keep_nterm_methionine=True,
                 decoy_tag=DECOY_TAG,
             )
+
+
+def _validate_ascii_in_fasta_headers(path: pathlib.Path):
+    """Check FASTA file for non-ASCII characters in headers and log a warning if so."""
+    with open(path, "r", encoding="utf-8") as f:
+        records = list(profasta.io.parse_fasta(f))
+    issues = profasta.validation.find_header_ascii_issues(records)
+    if issues:
+        non_ascii_chars = set()
+        for issue in issues:
+            non_ascii_chars.update(issue.non_ascii_characters)
+        logger.warning(
+            f"Non-ASCII characters {non_ascii_chars} found in FASTA headers of file "
+            f"'{path}'"
+        )
