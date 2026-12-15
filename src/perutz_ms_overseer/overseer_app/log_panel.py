@@ -1,4 +1,4 @@
-﻿import html as _html
+import html as _html
 import logging
 import time
 

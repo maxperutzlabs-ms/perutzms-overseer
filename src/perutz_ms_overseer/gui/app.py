@@ -1,4 +1,4 @@
-﻿import importlib.resources as pkg_resources
+import importlib.resources as pkg_resources
 import logging
 import pathlib
 import sys

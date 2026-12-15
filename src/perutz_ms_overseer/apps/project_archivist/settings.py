@@ -21,12 +21,8 @@ class ProjectArchivistSettings:
             r"(?i)data/raw/.*\.mzBIN",
         ]
     )
-    exclusion_patterns_zip: list[str] = field(
-        default_factory=lambda: [r".*\.sne"]
-    )
-    inclusion_folders_zip: list[str] = field(
-        default_factory=lambda: ["data"]
-    )
+    exclusion_patterns_zip: list[str] = field(default_factory=lambda: [r".*\.sne"])
+    inclusion_folders_zip: list[str] = field(default_factory=lambda: ["data"])
     archive_repository: str | None = None
 
     @classmethod
