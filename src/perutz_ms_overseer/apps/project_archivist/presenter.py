@@ -9,7 +9,7 @@ from perutz_ms_overseer.apps.project_archivist.view import ProjectArchivistView
 logger = logging.getLogger(__name__)
 
 
-class ProjectArchivistPresenter(AppPresenterInterface):
+class ProjectArchivistPresenter(AppPresenterInterface[ProjectArchivistView]):
     """Presenter for the Project Archivist app."""
 
     model: ProjectArchivistModel

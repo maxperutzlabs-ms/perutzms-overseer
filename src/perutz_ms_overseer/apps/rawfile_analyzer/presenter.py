@@ -8,7 +8,7 @@ from perutz_ms_overseer.apps.rawfile_analyzer.view import RawfileAnalyzerView
 logger = logging.getLogger(__name__)
 
 
-class RawfileAnalyzerPresenter(AppPresenterInterface):
+class RawfileAnalyzerPresenter(AppPresenterInterface[RawfileAnalyzerView]):
     model: RawfileAnalyzerModel
     view: RawfileAnalyzerView
 

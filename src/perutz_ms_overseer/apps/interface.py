@@ -11,8 +11,8 @@ class AppSettingsInterface(Protocol):
     def update_from_dict(self, data: dict) -> None: ...
 
 
-class AppPresenterInterface(ABC):
-    view: QWidget
+class AppPresenterInterface[ViewT: QWidget](ABC):
+    view: ViewT
 
     @abstractmethod
     def apply_settings(self, settings: dict):

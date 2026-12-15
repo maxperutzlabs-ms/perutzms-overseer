@@ -9,7 +9,7 @@ from perutz_ms_overseer.apps.notebook_manager.view import NotebookManagerView
 logger = logging.getLogger(__name__)
 
 
-class NotebookManagerPresenter(AppPresenterInterface):
+class NotebookManagerPresenter(AppPresenterInterface[NotebookManagerView]):
     view: NotebookManagerView
     model: NotebookManagerModel
 

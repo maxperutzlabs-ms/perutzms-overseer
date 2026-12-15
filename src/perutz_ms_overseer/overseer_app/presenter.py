@@ -4,7 +4,7 @@ from perutz_ms_overseer.apps.interface import AppPresenterInterface
 from perutz_ms_overseer.overseer_app.view import OverseerView
 
 
-class OverseerPresenter(AppPresenterInterface):
+class OverseerPresenter:
     _active_app: str | None
     _app_registry: dict[str, AppPresenterInterface]
     _app_name_to_index: dict[str, int]
@@ -23,10 +23,6 @@ class OverseerPresenter(AppPresenterInterface):
 
         self._setup_view_connections()
         self._setup_view_attributes()
-
-    def apply_settings(self): ...
-
-    def update_project_path(self): ...
 
     def register_app(self, app: AppPresenterInterface, app_name: str):
         """Register an app and add it to the app toolbar."""

@@ -10,7 +10,7 @@ from perutz_ms_overseer.domain.github import github_file_exists
 logger = logging.getLogger(__name__)
 
 
-class FastaManagerPresenter(AppPresenterInterface):
+class FastaManagerPresenter(AppPresenterInterface[FastaManagerView]):
     view: FastaManagerView
     model: FastaManagerModel
 

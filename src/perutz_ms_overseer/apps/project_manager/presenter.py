@@ -9,7 +9,7 @@ from perutz_ms_overseer.apps.project_manager.view import ProjectManagerView
 logger = logging.getLogger(__name__)
 
 
-class ProjectManagerPresenter(AppPresenterInterface):
+class ProjectManagerPresenter(AppPresenterInterface[ProjectManagerView]):
     view: ProjectManagerView
     model: ProjectManagerModel
     _on_project_loaded: Callable[[pathlib.Path], None]
