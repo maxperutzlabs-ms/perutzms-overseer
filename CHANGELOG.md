@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Added
+- The project is now licensed under the Apache License 2.0.
+
 ### Changed
 - The app now runs on Python 3.15, with updated dependencies (PySide6 6.12, pandas 3, qt-material 2.17).
 
