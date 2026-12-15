@@ -136,8 +136,16 @@ def extract_rawfile_metadata(
 
 
 def _get_file_creation_time(filepath: pathlib.Path) -> str:
-    """Get creation time of file."""
-    creation_time = min(filepath.stat().st_birthtime, filepath.stat().st_mtime)
+    """Get creation time of file.
+
+    Uses the earlier of creation and modification time. Where the file system
+    reports no creation time (e.g. on Linux), uses the modification time.
+    """
+    stat = filepath.stat()
+    birth_time = getattr(stat, "st_birthtime", None)
+    creation_time = (
+        stat.st_mtime if birth_time is None else min(birth_time, stat.st_mtime)
+    )
     return datetime.datetime.fromtimestamp(creation_time).strftime("%Y-%m-%d %H:%M:%S")
 
 
