@@ -13,16 +13,18 @@ A GUI application for managing proteomics mass spectrometry projects.
 
 ### Local build
 
-Run the build script from the repository root:
+Run the build script on Windows:
 
 ```sh
 uv run scripts/build_exe.py
 ```
 
 This will:
-1. Build a Python wheel of `perutz-ms-overseer` into `dist/`.
-2. Compile the [PyApp](https://github.com/ofek/pyapp) bootstrapper using `cargo`.
+1. Build a Python wheel of `perutz-ms-overseer` in a temporary folder.
+2. Compile the [PyApp](https://github.com/ofek/pyapp) bootstrapper using `cargo`, with the wheel embedded.
 3. Produce `dist/perutz-ms-overseer-<version>.exe`.
+
+The project name, entry point and version are read from `pyproject.toml`, the Python version from `.python-version`. The executable needs network access at its first start, to download Python and install the app's dependencies.
 
 ### Release build (CI)
 
