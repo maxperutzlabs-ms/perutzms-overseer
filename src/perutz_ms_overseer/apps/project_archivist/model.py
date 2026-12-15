@@ -147,8 +147,8 @@ def _select_files_for_zipping(
     Args:
         file_paths: List of Path objects for files to process
         project_path: Root path of the project
-        inclusion_folders: List of Path objects for folders to include, relative to
-            project_path.
+        inclusion_folders: List of folders to include, as POSIX path strings
+            relative to project_path.
         exclusion_patterns: List of regex patterns for files to exclude
 
     Returns:
@@ -164,7 +164,7 @@ def _select_files_for_zipping(
 
     def should_include(file_path: pathlib.Path) -> bool:
         for folder in inclusion_folders:
-            if file_path.as_posix().startswith(str(folder)):
+            if file_path.as_posix().startswith(folder):
                 return True
         return False
 
