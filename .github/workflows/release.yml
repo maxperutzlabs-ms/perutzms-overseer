@@ -1,7 +1,7 @@
 # Publishes a release when a version tag (e.g. v0.4.0) is pushed: checks the
-# tag against the project version and changelog, builds and smoke tests the
-# Windows executable, and creates a GitHub release with the executable and the
-# newest changelog entry.
+# tag against the project version and changelog, runs the CI checks, builds
+# and smoke tests the Windows executable, and creates a GitHub release with the
+# executable and the newest changelog entry.
 
 name: Release
 on:
@@ -40,9 +40,14 @@ jobs:
             ;;
         esac
 
+  ci:
+    name: CI
+    needs: validate
+    uses: ./.github/workflows/ci.yml
+
   build:
     name: Build
-    needs: validate
+    needs: ci
     uses: ./.github/workflows/build-exe.yml
 
   github-release:

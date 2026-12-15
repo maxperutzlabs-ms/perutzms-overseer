@@ -1,5 +1,6 @@
 # Perutz-MS Overseer
 
+[![CI](https://github.com/maxperutzlabs-ms/perutz-ms-overseer/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/maxperutzlabs-ms/perutz-ms-overseer/actions/workflows/ci.yml)
 ![Python 3.15](https://img.shields.io/badge/python-3.15-blue)
 [![License: Apache 2.0](https://img.shields.io/badge/license-Apache%202.0-blue)](LICENSE)
 
