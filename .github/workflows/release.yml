@@ -1,4 +1,4 @@
-# Publishes a release when a version tag (e.g. 0.4.0) is pushed: checks the
+# Publishes a release when a version tag (e.g. v0.4.0) is pushed: checks the
 # tag against the project version and changelog, builds and smoke tests the
 # Windows executable, and creates a GitHub release with the executable and the
 # newest changelog entry.
@@ -6,7 +6,7 @@
 name: Release
 on:
   push:
-    tags: ["[0-9]+.[0-9]+.[0-9]+"]
+    tags: ["v*"]
 
 permissions:
   contents: read
@@ -23,7 +23,7 @@ jobs:
       env:
         TAG: ${{ github.ref_name }}
       run: |
-        version="$TAG"
+        version="${TAG#v}"
         project_version=$(sed -n 's/^version = "\(.*\)"$/\1/p' pyproject.toml)
         if [ "$project_version" != "$version" ]; then
           echo "::error::Tag $TAG does not match the project version $project_version in pyproject.toml."
