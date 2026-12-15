@@ -51,6 +51,8 @@ class RawfileAnalyzerModel:
 
     def export_metadata(self):
         """Save rawfile metadata to tsv file."""
+        if self.raw_directory is None:
+            return
         output_path = self.raw_directory / self.metadata_table_name
         metadata_table = create_metadata_table(
             self.raw_files, self.regex_percentage_pattern

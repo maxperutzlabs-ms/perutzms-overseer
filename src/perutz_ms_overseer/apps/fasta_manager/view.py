@@ -46,9 +46,10 @@ class FastaManagerView(QWidget):
         ]
 
     def get_destination(self) -> str:
-        if self.destination_select_widget.get_path() is None:
+        destination = self.destination_select_widget.get_path()
+        if destination is None:
             return ""
-        return self.destination_select_widget.get_path().as_posix()
+        return destination.as_posix()
 
     def set_destination(self, path: pathlib.Path):
         self.destination_select_widget.set_path(path)

@@ -69,13 +69,6 @@ class NotebookManagerView(QWidget):
         self.destination_select_widget.path_changed.connect(self.destination_selected)
         self.add_from_repository_button.clicked.connect(self._select_repository_files)
 
-    def _select_destination(self):
-        folder = QFileDialog.getExistingDirectory(
-            self, "Select Destination Folder", self.get_destination()
-        )
-        if folder:
-            self.destination_selected.emit(pathlib.Path(folder))
-
     def _select_repository_files(self):
         file_paths, _ = QFileDialog.getOpenFileNames(
             self, "Select notebook", self.repository_path

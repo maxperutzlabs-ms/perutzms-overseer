@@ -190,7 +190,7 @@ class PathSelectionWidget(QWidget):
             raise ValueError("Must accept either files or folders.")
         elif self.accept_file:
             path, _ = QFileDialog.getOpenFileName(self, "Select File", dialog_dir)
-        elif self.accept_folder:
+        else:
             path = QFileDialog.getExistingDirectory(self, "Select Folder", dialog_dir)
 
         if path:
@@ -238,7 +238,7 @@ class PathSelectionWidget(QWidget):
 
     def _set_active_path(self, path: pathlib.Path):
         """Set the active path and emit the path_changed signal."""
-        if self._active_path != path:
+        if self._active_path is None or self._active_path != path:
             self._active_path = path
             self.path_changed.emit(path)
         self.path_edit.setText(self._active_path.as_posix())

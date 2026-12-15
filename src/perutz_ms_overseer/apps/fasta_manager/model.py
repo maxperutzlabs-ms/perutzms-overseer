@@ -38,6 +38,8 @@ class FastaManagerModel:
         self.contaminants_url = self.settings.contaminants_github_url
 
     def update_fasta_files_in_destination(self):
+        if self.destination_directory is None:
+            return
         pattern = re.compile(self.regex_pattern)
 
         _fasta_files_in_destination = []
@@ -57,6 +59,8 @@ class FastaManagerModel:
         return contaminants_filename in _files_in_destination
 
     def download_contaminants_from_github(self):
+        if self.contaminants_url is None or self.destination_directory is None:
+            return
         contaminants_filename = self.contaminants_url.split("/")[-1]
         save_contaminants_as = self.destination_directory / contaminants_filename
         download_github_file(self.contaminants_url, save_contaminants_as)
