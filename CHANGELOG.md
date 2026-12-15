@@ -7,6 +7,11 @@
 
 ### Changed
 - The app now runs on Python 3.15, with updated dependencies (PySide6 6.12, pandas 3, qt-material 2.17).
+- On its first start, the executable now installs the app and its dependencies with uv instead of pip.
+- Release tags now start with a `v`, for example `v0.3.0`. The tags of earlier releases were renamed.
+
+### Fixed
+- Removed an unused signal that made PySide6 print a `RuntimeWarning` at startup.
 
 ## [0.3.0] - 2026-03-23
 
