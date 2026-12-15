@@ -1,17 +1,13 @@
 import os
-import re
 import subprocess
 import sys
+import tomllib
 from pathlib import Path
 
 
 def get_version() -> str:
-    init_file = Path("src/perutz_ms_overseer/__init__.py")
-    content = init_file.read_text(encoding="utf-8")
-    match = re.search(r'^__version__\s*=\s*["\']([^"\']+)["\']', content, re.MULTILINE)
-    if not match:
-        raise RuntimeError("Could not determine version from __init__.py")
-    return match.group(1)
+    with open("pyproject.toml", "rb") as file:
+        return tomllib.load(file)["project"]["version"]
 
 
 def main() -> None:
