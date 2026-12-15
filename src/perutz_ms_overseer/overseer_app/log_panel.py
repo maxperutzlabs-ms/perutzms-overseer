@@ -52,9 +52,11 @@ class LogPanel(QWidget):
         # --- Log text area ---
         self.text_edit = QTextEdit()
         self.text_edit.setReadOnly(True)
-        self.text_edit.setLineWrapMode(QTextEdit.NoWrap)
+        self.text_edit.setLineWrapMode(QTextEdit.LineWrapMode.NoWrap)
 
-        mono_family = QFontDatabase.systemFont(QFontDatabase.FixedFont).family()
+        mono_family = QFontDatabase.systemFont(
+            QFontDatabase.SystemFont.FixedFont
+        ).family()
         self.text_edit.setStyleSheet(f"font-family: '{mono_family}'; font-size: 8pt;")
 
         # Eliminate the default paragraph spacing between appended lines

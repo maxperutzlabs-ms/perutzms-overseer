@@ -30,13 +30,13 @@ class OverseerView(QWidget):
         # Create the main layout
         main_layout = QHBoxLayout()
         self.left_layout = QVBoxLayout()
-        self.right_layout_splitter = QSplitter(Qt.Vertical)
+        self.right_layout_splitter = QSplitter(Qt.Orientation.Vertical)
         self.right_layout_splitter.setChildrenCollapsible(False)
         self.right_layout_splitter.setHandleWidth(8)
 
         # Create right top area: project manager + app container in a plain widget
         right_top_container = QWidget()
-        right_top_container.setAttribute(Qt.WA_StyledBackground, True)
+        right_top_container.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
         right_top_container.setObjectName("AppTopArea")
         right_top_container.setStyleSheet("#AppTopArea { background: transparent; }")
 

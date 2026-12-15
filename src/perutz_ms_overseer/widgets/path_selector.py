@@ -164,9 +164,9 @@ class PathSelectionWidget(QWidget):
         )
 
         reveal_in_explorer_icon = QIcon()
-        reveal_in_explorer_icon.addPixmap(reveal_pixmap_dark_grey, QIcon.Normal)
-        reveal_in_explorer_icon.addPixmap(reveal_pixmap_light_grey, QIcon.Disabled)
-        reveal_in_explorer_icon.addPixmap(reveal_pixmap_white, QIcon.Active)
+        reveal_in_explorer_icon.addPixmap(reveal_pixmap_dark_grey, QIcon.Mode.Normal)
+        reveal_in_explorer_icon.addPixmap(reveal_pixmap_light_grey, QIcon.Mode.Disabled)
+        reveal_in_explorer_icon.addPixmap(reveal_pixmap_white, QIcon.Mode.Active)
 
         reveal_button.setIcon(reveal_in_explorer_icon)
         reveal_button.setIconSize(QSize(24, 24))

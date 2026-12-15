@@ -39,7 +39,7 @@ class NotebookManagerView(QWidget):
         QMessageBox.critical(self, "Error", message)
 
     def show_info(self, message: str):
-        QMessageBox.information(self, "Info", message, QMessageBox.Ok)
+        QMessageBox.information(self, "Info", message, QMessageBox.StandardButton.Ok)
 
     def _setup_ui(self):
         # Destination selection widgets

@@ -22,7 +22,7 @@ class CheckedListItem(QListWidgetItem):
     def __init__(self, filename: str):
         super().__init__()
         self.setText(filename)
-        self.setCheckState(Qt.Checked)
+        self.setCheckState(Qt.CheckState.Checked)
 
 
 class FastaManagerView(QWidget):
@@ -42,7 +42,7 @@ class FastaManagerView(QWidget):
         return [
             self.file_list.item(i).text()
             for i in range(self.file_list.count())
-            if self.file_list.item(i).checkState() == Qt.Checked
+            if self.file_list.item(i).checkState() == Qt.CheckState.Checked
         ]
 
     def get_destination(self) -> str:
@@ -68,7 +68,7 @@ class FastaManagerView(QWidget):
         QMessageBox.critical(self, "Error", message)
 
     def show_info(self, message: str):
-        QMessageBox.information(self, "Info", message, QMessageBox.Ok)
+        QMessageBox.information(self, "Info", message, QMessageBox.StandardButton.Ok)
 
     def _setup_ui(self):
         # Destination selection widgets
@@ -111,8 +111,8 @@ class FastaManagerView(QWidget):
         action_layout.addWidget(self.add_from_repository_button)
 
         separator = QFrame()
-        separator.setFrameShape(QFrame.HLine)
-        separator.setFrameShadow(QFrame.Sunken)
+        separator.setFrameShape(QFrame.Shape.HLine)
+        separator.setFrameShadow(QFrame.Shadow.Sunken)
 
         bottom_layout = QHBoxLayout()
         bottom_layout.addWidget(self.combine_fragpipe_fasta_button)

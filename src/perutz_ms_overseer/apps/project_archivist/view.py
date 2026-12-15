@@ -45,7 +45,7 @@ class ProjectArchivistView(QWidget):
 
     def show_info(self, message: str):
         """Show an information message dialog."""
-        QMessageBox.information(self, "Info", message, QMessageBox.Ok)
+        QMessageBox.information(self, "Info", message, QMessageBox.StandardButton.Ok)
 
     def _setup_ui(self):
         # Destination directory

@@ -37,7 +37,7 @@ class ProjectManagerView(QWidget):
         QMessageBox.critical(self, "Error", message)
 
     def show_info(self, message: str):
-        QMessageBox.information(self, "Info", message, QMessageBox.Ok)
+        QMessageBox.information(self, "Info", message, QMessageBox.StandardButton.Ok)
 
     def _setup_ui(self):
         """Initialize the UI components."""
@@ -54,12 +54,12 @@ class ProjectManagerView(QWidget):
 
         self.project_status_label = QLabel()
         self.project_status_label.setText("Active project:")
-        self.project_status_label.setAlignment(Qt.AlignCenter)
+        self.project_status_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
 
         self.active_project_label = QLabel()
         self.active_project_label.setText("no project loaded ...")
         self.active_project_label.setMinimumWidth(150)
-        self.active_project_label.setAlignment(Qt.AlignCenter)
+        self.active_project_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
 
         self.create_button = QPushButton("Create Project Directory")
         self.load_button = QPushButton("Load Project")
@@ -76,7 +76,7 @@ class ProjectManagerView(QWidget):
         project_path_layout.addWidget(project_reveal_button)
 
         project_status_frame = QFrame()
-        project_status_frame.setFrameShape(QFrame.StyledPanel)
+        project_status_frame.setFrameShape(QFrame.Shape.StyledPanel)
         project_status_layout = QVBoxLayout(project_status_frame)
         project_status_layout.addWidget(self.project_status_label)
         project_status_layout.addWidget(self.active_project_label)

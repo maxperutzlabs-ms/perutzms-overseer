@@ -101,7 +101,9 @@ def main():
     main_window = OverseerPresenter()
     main_window.view.setWindowTitle(f"{APP_TITLE} - v{APP_VERSION}")
     main_window.view.setWindowIcon(app_icon)
-    main_window.view.setAttribute(Qt.WA_StyledBackground, True)  # Enable stylesheet
+    main_window.view.setAttribute(
+        Qt.WidgetAttribute.WA_StyledBackground, True
+    )  # Enable stylesheet
     main_window.view.setStyleSheet(STYLE_SHEET)
     main_window.view.show()
 
