@@ -1,8 +1,33 @@
 # Perutz-MS Overseer
 
+![Python 3.15](https://img.shields.io/badge/python-3.15-blue)
+[![License: Apache 2.0](https://img.shields.io/badge/license-Apache%202.0-blue)](LICENSE)
+
 A GUI application for managing proteomics mass spectrometry projects.
 
 ---
+
+## Development
+
+Install the project and its development tools with [uv](https://docs.astral.sh/uv/):
+
+```sh
+uv sync
+```
+
+Run the code checks:
+
+```sh
+uv run ruff check .
+uv run ruff format --check .
+uv run pyrefly check
+```
+
+Start the app from the source code:
+
+```sh
+uv run perutz-ms-overseer
+```
 
 ## Building & Releasing
 
