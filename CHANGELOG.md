@@ -2,7 +2,7 @@
 
 ---
 
-## Version [0.2.1]
+## Version [0.3.0]
 Released: 2026-03-23
 
 ### Added
