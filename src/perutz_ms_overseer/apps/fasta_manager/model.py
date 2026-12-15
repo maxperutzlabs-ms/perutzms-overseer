@@ -126,7 +126,7 @@ def _write_combined_fasta_file(
 
 def _validate_ascii_in_fasta_headers(path: pathlib.Path):
     """Check FASTA file for non-ASCII characters in headers and log a warning if so."""
-    with open(path, "r", encoding="utf-8") as f:
+    with open(path, encoding="utf-8") as f:
         records = list(profasta.io.parse_fasta(f))
     issues = profasta.validation.find_header_ascii_issues(records)
     if issues:

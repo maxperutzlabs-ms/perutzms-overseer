@@ -2,7 +2,7 @@ import importlib.resources as pkg_resources
 import logging
 import pathlib
 import sys
-from typing import Callable
+from collections.abc import Callable
 
 from PySide6.QtCore import QSize, Qt
 from PySide6.QtGui import QIcon

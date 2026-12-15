@@ -44,7 +44,8 @@ class ProjectArchivistSettings:
                     isinstance(v, str) for v in value
                 ):
                     logger.warning(
-                        "ProjectArchivistSettings: %r expected list[str], got %s - ignoring.",
+                        "ProjectArchivistSettings: %r expected list[str], got %s"
+                        " - ignoring.",
                         key,
                         type(value).__name__,
                     )
@@ -53,7 +54,8 @@ class ProjectArchivistSettings:
             elif key in _optional_str_fields:
                 if value is not None and not isinstance(value, str):
                     logger.warning(
-                        "ProjectArchivistSettings: %r expected str or null, got %s - ignoring.",
+                        "ProjectArchivistSettings: %r expected str or null, got %s"
+                        " - ignoring.",
                         key,
                         type(value).__name__,
                     )

@@ -1,6 +1,6 @@
 import logging
 import pathlib
-from typing import Callable
+from collections.abc import Callable
 
 from perutz_ms_overseer.apps.interface import AppPresenterInterface
 from perutz_ms_overseer.apps.project_manager.model import ProjectManagerModel

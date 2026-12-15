@@ -93,7 +93,7 @@ class FastaManagerPresenter(AppPresenterInterface):
         self.view.set_fasta_files(self.model.fasta_files_in_destination)
 
     def _download_contaminants_from_github(self):
-        """Download contaminants FASTA file from GitHub and save it to the destination."""
+        """Download the contaminants FASTA file from GitHub to the destination."""
         if self.model.contaminants_url is None:
             logger.warning("No contaminants FASTA file URL set")
             self.view.show_error("No contaminants FASTA file URL set!")

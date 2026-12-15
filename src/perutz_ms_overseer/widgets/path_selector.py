@@ -253,10 +253,8 @@ class PathSelectionWidget(QWidget):
         if not self._active_path.exists():
             self.reveal_button.setEnabled(False)
             raise FileNotFoundError(
-                (
-                    "Cannot reveal path in file explorer, path does not exist: "
-                    f"{self._active_path.as_posix()}"
-                )
+                "Cannot reveal path in file explorer, path does not exist: "
+                f"{self._active_path.as_posix()}"
             )
 
         if self._active_path.is_file():

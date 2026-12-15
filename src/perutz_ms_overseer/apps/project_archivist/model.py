@@ -7,7 +7,7 @@ import shutil
 import tempfile
 import warnings
 import zipfile
-from typing import Iterable
+from collections.abc import Iterable
 
 import nbconvert.exporters
 import nbformat

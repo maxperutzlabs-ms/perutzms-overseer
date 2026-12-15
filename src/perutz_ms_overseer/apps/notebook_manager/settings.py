@@ -31,7 +31,8 @@ class NotebookManagerSettings:
             elif key in _optional_str_fields:
                 if value is not None and not isinstance(value, str):
                     logger.warning(
-                        "NotebookManagerSettings: %r expected str or null, got %s - ignoring.",
+                        "NotebookManagerSettings: %r expected str or null, got %s"
+                        " - ignoring.",
                         key,
                         type(value).__name__,
                     )
