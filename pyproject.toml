@@ -38,20 +38,53 @@ Issues = "https://github.com/maxperutzlabs-ms/perutz-ms-overseer/issues"
 requires = ["uv_build>=0.13.5,<0.14.0"]
 build-backend = "uv_build"
 
+[dependency-groups]
+dev = [
+    "pyrefly==1.2.0",
+    "pytest==9.1.1",
+    "pytest-cov==7.1.0",
+    "ruff==0.16.1",
+]
+
+[tool.uv]
+exclude-newer = "7 days"
+
+[tool.pytest.ini_options]
+addopts = ["--strict-config", "--strict-markers", "--import-mode=importlib"]
+testpaths = ["tests"]
+markers = [
+    "unit: fast unit tests without external resources or network access",
+    "integration: tests covering multi-component workflows and cross-module behavior",
+]
+
+[tool.coverage.run]
+branch = true
+source = ["perutz_ms_overseer"]
+
+[tool.coverage.report]
+exclude_also = [
+    "if TYPE_CHECKING:",
+    "raise NotImplementedError",
+]
+show_missing = true
+
 [tool.ruff]
+extend-exclude = ["*.md"]
 line-length = 88
-indent-width = 4
-target-version = "py312"
+src = ["src"]
 
 [tool.ruff.lint]
-select = ["E4", "E7", "E9", "F", "W", "C", "B"]
-# ignore = ["E501"]
-unfixable = ["F401"]  # Disable fix for unused imports (`F401`).
+select = ["E", "F", "I", "UP", "B"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["perutz_ms_overseer"]
 
 [tool.ruff.format]
 quote-style = "double"
 indent-style = "space"
 
-[[tool.mypy.overrides]]
-module = ["profasta.*"]
-follow_untyped_imports = true
+[tool.pyrefly]
+preset = "default"
+python-version = "3.12"
+project-includes = ["src/**/*.py"]
+search-path = ["src"]
