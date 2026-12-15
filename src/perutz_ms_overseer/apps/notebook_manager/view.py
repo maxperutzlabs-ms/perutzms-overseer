@@ -16,7 +16,6 @@ from perutz_ms_overseer.widgets.path_selector import PathSelectionWidget
 class NotebookManagerView(QWidget):
     destination_selected = Signal(pathlib.Path)
     repository_files_selected = Signal(list)
-    copy_files_requested = Signal(list[str])
 
     repository_path: str
 
