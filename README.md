@@ -16,7 +16,7 @@ A GUI application for managing proteomics mass spectrometry projects.
 Run the build script from the repository root:
 
 ```sh
-uv run python build.py
+uv run scripts/build_exe.py
 ```
 
 This will:
