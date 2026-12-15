@@ -90,8 +90,9 @@ def main():
     setup_file_logging()
 
     main_app = QApplication(sys.argv)
+    # style=None keeps the native Windows style; qt-material >= 2.17 sets Fusion
     qt_material.apply_stylesheet(
-        main_app, theme="light_blue.xml", invert_secondary=True
+        main_app, theme="light_blue.xml", style=None, invert_secondary=True
     )
     app_icon = QIcon()
     for icon_path, size in APP_ICONs:

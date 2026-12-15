@@ -8,6 +8,7 @@ import tempfile
 import warnings
 import zipfile
 from collections.abc import Iterable
+from typing import cast
 
 import nbconvert.exporters
 import nbformat
@@ -243,7 +244,10 @@ def _convert_notebook_to_html(notebook_paths: list[pathlib.Path]) -> list[pathli
     html_paths = []
     for notebook_path in notebook_paths:
         with open(notebook_path) as open_notebook_file:
-            notebook = nbformat.read(open_notebook_file, as_version=4)
+            notebook = cast(
+                nbformat.NotebookNode,
+                nbformat.read(open_notebook_file, as_version=4),
+            )
 
         html_exporter = nbconvert.exporters.HTMLExporter()
         with warnings.catch_warnings():

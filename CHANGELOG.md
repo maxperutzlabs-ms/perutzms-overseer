@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Changed
+- The app now runs on Python 3.15, with updated dependencies (PySide6 6.12, pandas 3, qt-material 2.17).
+
 ## [0.3.0] - 2026-03-23
 
 ### Added

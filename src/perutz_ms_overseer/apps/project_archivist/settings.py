@@ -26,7 +26,7 @@ class ProjectArchivistSettings:
     archive_repository: str | None = None
 
     @classmethod
-    def from_dict(cls, data: dict) -> "ProjectArchivistSettings":
+    def from_dict(cls, data: dict) -> ProjectArchivistSettings:
         instance = cls()
         instance.update_from_dict(data)
         return instance

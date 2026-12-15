@@ -17,7 +17,7 @@ class FastaManagerSettings:
     repository_path: str | None = None
 
     @classmethod
-    def from_dict(cls, data: dict) -> "FastaManagerSettings":
+    def from_dict(cls, data: dict) -> FastaManagerSettings:
         instance = cls()
         instance.update_from_dict(data)
         return instance

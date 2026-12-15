@@ -10,7 +10,7 @@ class NotebookManagerSettings:
     repository_path: str | None = None
 
     @classmethod
-    def from_dict(cls, data: dict) -> "NotebookManagerSettings":
+    def from_dict(cls, data: dict) -> NotebookManagerSettings:
         instance = cls()
         instance.update_from_dict(data)
         return instance

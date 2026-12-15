@@ -4,6 +4,8 @@ import sys
 import tomllib
 from pathlib import Path
 
+PYAPP_VERSION = "0.31.0"
+
 
 def get_version() -> str:
     with open("pyproject.toml", "rb") as file:
@@ -31,11 +33,20 @@ def main() -> None:
     env["PYAPP_PROJECT_NAME"] = "perutz-ms-overseer"
     env["PYAPP_PROJECT_VERSION"] = version
     env["PYAPP_PROJECT_PATH"] = str(wheel_path)
-    env["PYAPP_PYTHON_VERSION"] = "3.12"
+    env["PYAPP_PYTHON_VERSION"] = "3.15"
     env["PYAPP_EXEC_SPEC"] = "perutz_ms_overseer.gui.app:main"
 
     subprocess.run(
-        ["cargo", "install", "pyapp", "--root", str(dist_dir)],
+        [
+            "cargo",
+            "install",
+            "pyapp",
+            "--version",
+            PYAPP_VERSION,
+            "--locked",
+            "--root",
+            str(dist_dir),
+        ],
         env=env,
         check=True,
     )

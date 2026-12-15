@@ -11,7 +11,7 @@ class RawfileAnalyzerSettings:
     regex_percentage_pattern: str = r"_(\d{1,3}(?:c\d{1,3})?)p[_\.]"
 
     @classmethod
-    def from_dict(cls, data: dict) -> "RawfileAnalyzerSettings":
+    def from_dict(cls, data: dict) -> RawfileAnalyzerSettings:
         instance = cls()
         instance.update_from_dict(data)
         return instance
