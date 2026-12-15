@@ -28,14 +28,16 @@ The project name, entry point and version are read from `pyproject.toml`, the Py
 
 ### Release build (CI)
 
-A GitHub Actions workflow automatically builds and publishes a release when a version tag is pushed:
+The release workflow (`.github/workflows/release.yml`) builds and publishes a release when a version tag is pushed. Before tagging, set the version in `pyproject.toml` and rename the `## [Unreleased]` heading in `CHANGELOG.md` to `## [<version>] - YYYY-MM-DD`. The workflow checks both and stops if they don't match the tag.
 
 ```sh
-git tag 0.1.2
-git push --tags
+git tag 0.4.0
+git push origin 0.4.0
 ```
 
-The resulting `perutz-ms-overseer-<version>.exe` is uploaded automatically as an asset on the corresponding GitHub Release.
+The workflow builds and smoke tests `perutz-ms-overseer-<version>.exe` and attaches it to a new GitHub release, with the changelog entry as release notes.
+
+To test a build without releasing, run the "Build executable" workflow by hand from the Actions tab. The executable is attached to the run as the artifact `exe`.
 
 ---
 

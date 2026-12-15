@@ -1,0 +1,52 @@
+# Builds the Windows executable with scripts/build_exe.py and uploads it as the
+# artifact "exe". Runs as part of the release workflow, or by hand from the
+# Actions tab to test a build without releasing it.
+
+name: Build executable
+on:
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build Windows executable
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+    - uses: actions/checkout@v6
+
+    - name: Install Rust
+      uses: dtolnay/rust-toolchain@stable
+
+    - name: Install uv
+      uses: astral-sh/setup-uv@v7
+
+    - name: Build executable
+      run: uv run scripts/build_exe.py
+
+    # Installs the app the way a first start does, without opening the GUI,
+    # then checks the installed version and that the app can be imported.
+    - name: Smoke test the executable
+      shell: bash
+      run: |
+        version=$(sed -n 's/^version = "\(.*\)"$/\1/p' pyproject.toml)
+        exe="dist/perutz-ms-overseer-$version.exe"
+        "$exe" self restore
+
+        reported=$("$exe" self metadata)
+        if [ "$reported" != "perutz-ms-overseer v$version" ]; then
+          echo "::error::The executable reports '$reported', expected 'perutz-ms-overseer v$version'."
+          exit 1
+        fi
+
+        python=$("$exe" self python-path)
+        QT_QPA_PLATFORM=offscreen "$python" -c "import perutz_ms_overseer.gui.app"
+
+    - uses: actions/upload-artifact@v7
+      with:
+        name: exe
+        path: dist/*.exe
+        if-no-files-found: error
