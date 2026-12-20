@@ -4,14 +4,17 @@
 
 ### Added
 - The project is now licensed under the Apache License 2.0.
+- Scanning the FASTA directory now also checks for empty sequences and characters outside ASCII `A-Z` and logs warnings when found.
 
 ### Changed
+- Require `profasta>=0.2.0`.
 - The app now runs on Python 3.15, with updated dependencies (PySide6 6.12, pandas 3, qt-material 2.17).
 - On its first start, the executable now installs the app and its dependencies with uv instead of pip.
 - Release tags now start with a `v`, for example `v0.3.0`. The tags of earlier releases were renamed.
 
 ### Fixed
 - Removed an unused signal that made PySide6 print a `RuntimeWarning` at startup.
+- Log a warning instead of failing when a scanned FASTA file cannot be parsed or is not UTF-8 encoded.
 
 ## [0.3.0] - 2026-03-23
 

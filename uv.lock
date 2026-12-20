@@ -11,6 +11,9 @@ resolution-markers = [
 exclude-newer = "0001-01-01T00:00:00Z" # This has no effect and is included for backwards compatibility when using relative exclude-newer values.
 exclude-newer-span = "P7D"
 
+[options.exclude-newer-package]
+profasta = false
+
 [[package]]
 name = "attrs"
 version = "26.1.0"
@@ -530,7 +533,7 @@ requires-dist = [
     { name = "nbconvert", specifier = ">=7.16.6" },
     { name = "pandas", specifier = ">=2.2.3" },
     { name = "platformdirs", specifier = ">=2.0" },
-    { name = "profasta", specifier = ">=0.1.1" },
+    { name = "profasta", specifier = ">=0.2.0" },
     { name = "pyside6", specifier = ">=6.8.2.1" },
     { name = "pyyaml", specifier = ">=6.0.2" },
     { name = "qt-material", specifier = ">=2.14" },
@@ -566,11 +569,11 @@ wheels = [
 
 [[package]]
 name = "profasta"
-version = "0.1.1"
+version = "0.2.0"
 source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/ec/d2/b9accbd7b299e7a7ff54e3dce5b5d8f2d33bdae3a9535e5af749d179b4c8/profasta-0.1.1.tar.gz", hash = "sha256:322fe06005e650cb779bc7d7f07eb0389a22bd476246873a2cf11249cadfb4a5", size = 40509, upload-time = "2026-03-21T13:19:34.419Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/18/f3/3dc99a4e05ecdfed879a665369e0695fb64bc85f646e1da4b85e83c8ea1f/profasta-0.2.0.tar.gz", hash = "sha256:291c685ff07682eaf80d9a2fd2c066fc029d0d6e64e894135d6dccea93428f40", size = 21127, upload-time = "2026-12-20T20:29:34.674Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/47/a5/c05e395a96e0d8f2937db490d5b4fdb9feca2e1f563239f378f697f1a001/profasta-0.1.1-py3-none-any.whl", hash = "sha256:4558fc0111867547e0f9d4dacf599bfc8972e0f5d6181f6c2b74667c02d9942f", size = 17805, upload-time = "2026-03-21T13:19:35.724Z" },
+    { url = "https://files.pythonhosted.org/packages/91/bf/7a6452887588a88893378e5518d6aa7ce26934733e0fcb7740fa853ac648/profasta-0.2.0-py3-none-any.whl", hash = "sha256:d0c31fbe454154dff3f32510bd8d5ec71181fb696d5d886a4f02c0a13a039bac", size = 23313, upload-time = "2026-12-20T20:29:33.552Z" },
 ]
 
 [[package]]

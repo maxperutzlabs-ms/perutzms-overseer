@@ -44,8 +44,8 @@ class FastaManagerModel:
 
         _fasta_files_in_destination = []
         for file in self.destination_directory.glob("*"):
-            if pattern.match(file.name):
-                _validate_ascii_in_fasta_headers(file)
+            if file.is_file() and pattern.match(file.name):
+                _validate_fasta_file(file)
                 _fasta_files_in_destination.append(file)
         self.fasta_files_in_destination = _fasta_files_in_destination
 
@@ -128,16 +128,38 @@ def _write_combined_fasta_file(
             )
 
 
-def _validate_ascii_in_fasta_headers(path: pathlib.Path):
-    """Check FASTA file for non-ASCII characters in headers and log a warning if so."""
-    with open(path, encoding="utf-8") as f:
-        records = list(profasta.io.parse_fasta(f))
-    issues = profasta.validation.find_header_ascii_issues(records)
-    if issues:
-        non_ascii_chars = set()
-        for issue in issues:
-            non_ascii_chars.update(issue.non_ascii_characters)
-        logger.warning(
-            f"Non-ASCII characters {non_ascii_chars} found in FASTA headers of file "
-            f"'{path}'"
+def _validate_fasta_file(path: pathlib.Path) -> None:
+    """Validate headers and sequences of a FASTA file and log warnings for issues."""
+    try:
+        records = list(profasta.io.parse_fasta(path))
+    except ValueError as error:
+        logger.warning("%s", error)
+        return
+
+    header_issues = profasta.validation.find_header_ascii_issues(records)
+    if header_issues:
+        non_ascii_chars = sorted(
+            {char for issue in header_issues for char in issue.non_ascii_characters}
         )
+        logger.warning(
+            "Non-ASCII characters %r found in FASTA headers of file '%s'",
+            non_ascii_chars,
+            path,
+        )
+
+    sequence_issues = profasta.validation.find_sequence_issues(records)
+    if sequence_issues:
+        empty_count = sum(1 for issue in sequence_issues if issue.is_empty)
+        invalid_chars = sorted(
+            {char for issue in sequence_issues for char in issue.invalid_characters}
+        )
+        if empty_count:
+            logger.warning(
+                "%d empty sequence(s) found in FASTA file '%s'", empty_count, path
+            )
+        if invalid_chars:
+            logger.warning(
+                "Invalid sequence characters %r found in FASTA file '%s'",
+                invalid_chars,
+                path,
+            )
