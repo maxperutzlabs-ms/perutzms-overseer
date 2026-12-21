@@ -19,6 +19,7 @@ class ProjectArchivistSettings:
             r"(?i)data/raw/.*\.mgf",
             r"(?i)data/raw/.*\.mzml",
             r"(?i)data/raw/.*\.mzBIN",
+            r"(?i)data/raw/.*\.htrms",
         ]
     )
     exclusion_patterns_zip: list[str] = field(default_factory=lambda: [r".*\.sne"])

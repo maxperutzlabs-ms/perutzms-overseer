@@ -16,6 +16,7 @@
 ### Fixed
 - Removed an unused signal that made PySide6 print a `RuntimeWarning` at startup.
 - Log a warning instead of failing when a scanned FASTA file cannot be parsed or is not UTF-8 encoded.
+- The project archive now excludes `.htrms` files in `data/raw`, so converted Spectronaut files are no longer copied or zipped.
 
 ## [0.3.0] - 2026-03-23
 
