@@ -33,17 +33,17 @@ jobs:
       shell: bash
       run: |
         version=$(sed -n 's/^version = "\(.*\)"$/\1/p' pyproject.toml)
-        exe="dist/perutz-ms-overseer-$version.exe"
+        exe="dist/perutzms-overseer-$version.exe"
         "$exe" self restore
 
         reported=$("$exe" self metadata)
-        if [ "$reported" != "perutz-ms-overseer v$version" ]; then
-          echo "::error::The executable reports '$reported', expected 'perutz-ms-overseer v$version'."
+        if [ "$reported" != "perutzms-overseer v$version" ]; then
+          echo "::error::The executable reports '$reported', expected 'perutzms-overseer v$version'."
           exit 1
         fi
 
         python=$("$exe" self python-path)
-        QT_QPA_PLATFORM=offscreen "$python" -c "import perutz_ms_overseer.gui.app"
+        QT_QPA_PLATFORM=offscreen "$python" -c "import perutzms_overseer.gui.app"
 
     - uses: actions/upload-artifact@v7
       with:

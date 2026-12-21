@@ -80,5 +80,5 @@ jobs:
       run: |
         gh release create "$TAG" dist/*.exe \
           --verify-tag \
-          --title "perutz-ms-overseer $TAG" \
+          --title "PerutzMS Overseer $TAG" \
           --notes-file release-notes.md

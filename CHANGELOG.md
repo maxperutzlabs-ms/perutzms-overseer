@@ -7,6 +7,7 @@
 - Scanning the FASTA directory now also checks for empty sequences and characters outside ASCII `A-Z` and logs warnings when found.
 
 ### Changed
+- Renamed the project to `perutzms-overseer` (repository, package and executable). The window is now titled PerutzMS Overseer. Before you use the new executable, run `perutz-ms-overseer.exe self remove` on the old one.
 - Require `profasta>=0.2.0`.
 - The app now runs on Python 3.15, with updated dependencies (PySide6 6.12, pandas 3, qt-material 2.17).
 - On its first start, the executable now installs the app and its dependencies with uv instead of pip.
