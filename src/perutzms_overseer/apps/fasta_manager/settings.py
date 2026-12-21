@@ -5,7 +5,7 @@ logger = logging.getLogger(__name__)
 
 _CONTAMINANTS_URL = (
     "https://raw.githubusercontent.com/maxperutzlabs-ms/"
-    "perutz-ms-contaminants/refs/heads/main/contaminants_2025_01.fasta"
+    "perutz-ms-contaminants/refs/tags/2026_01/contaminants_2026_01.fasta"
 )
 
 
