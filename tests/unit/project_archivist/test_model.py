@@ -1,10 +1,13 @@
 from __future__ import annotations
 
+import datetime
 import pathlib
+import zipfile
 
 import pytest
 
 from perutzms_overseer.apps.project_archivist.model import (
+    ProjectArchivistModel,
     _select_files_for_zipping,
     _select_files_from_project,
 )
@@ -17,6 +20,84 @@ def _is_archived_by_default(project_path: pathlib.Path, relative_path: str) -> b
     file_path.write_bytes(b"x")
     exclusion_patterns = ProjectArchivistSettings().exclusion_patterns_archive
     return file_path in _select_files_from_project(project_path, exclusion_patterns)
+
+
+@pytest.fixture
+def model(tmp_path: pathlib.Path) -> ProjectArchivistModel:
+    """A model with the project `P1` and an empty destination folder."""
+    model = ProjectArchivistModel()
+    model.apply_settings({})
+    model.project_path = tmp_path / "projects" / "P1"
+    model.archive_path = tmp_path / "archive"
+    (model.project_path / "data").mkdir(parents=True)
+    (model.project_path / "notes.txt").write_text("notes")
+    (model.project_path / "data" / "table.tsv").write_text("table")
+    model.archive_path.mkdir()
+    return model
+
+
+@pytest.mark.unit
+class TestArchiveProject:
+    def test_existing_archives_are_kept_and_new_ones_get_the_date_and_a_counter(
+        self, model: ProjectArchivistModel
+    ):
+        assert model.project_path is not None and model.archive_path is not None
+        notes_path = model.project_path / "notes.txt"
+        folders = []
+        for run in range(4):
+            notes_path.write_text(f"run {run}")
+            folders.append(model.archive_project())
+
+        dated_name = f"P1_{datetime.date.today()}"
+        names = ["P1", dated_name, f"{dated_name}_2", f"{dated_name}_3"]
+        assert folders == [model.archive_path / name for name in names]
+        for run, folder in enumerate(folders):
+            assert (folder / "notes.txt").read_text() == f"run {run}"
+            with zipfile.ZipFile(folder / f"{folder.name}.zip") as archive:
+                assert archive.namelist() == ["data/table.tsv"]
+
+    @pytest.mark.parametrize(
+        ("project", "destination"),
+        [
+            ("projects/P1", "projects"),
+            ("projects/P1", "projects/P1"),
+            ("projects/P1", "projects/P1/data"),
+            ("projects/P1", "projects/other/../P1/data"),
+            ("projects/P1/data/P1", "projects"),
+        ],
+        ids=["target-is-project", "in-project", "deeper", "unresolved", "contains"],
+    )
+    def test_overlap_with_the_project_is_refused_and_nothing_is_written(
+        self,
+        model: ProjectArchivistModel,
+        tmp_path: pathlib.Path,
+        project: str,
+        destination: str,
+    ):
+        (tmp_path / "projects" / "other").mkdir()
+        (tmp_path / "projects" / "P1" / "data" / "P1").mkdir()
+        model.project_path = tmp_path / project
+        model.archive_path = tmp_path / destination
+        before = sorted(tmp_path.rglob("*"))
+        with pytest.raises(ValueError):
+            model.archive_project()
+        assert sorted(tmp_path.rglob("*")) == before
+
+    @pytest.mark.parametrize("missing", ["project_path", "archive_path"])
+    def test_missing_folder_is_refused_and_nothing_is_written(
+        self, model: ProjectArchivistModel, tmp_path: pathlib.Path, missing: str
+    ):
+        setattr(model, missing, tmp_path / "missing")
+        before = sorted(tmp_path.rglob("*"))
+        with pytest.raises(NotADirectoryError):
+            model.archive_project()
+        assert sorted(tmp_path.rglob("*")) == before
+
+    def test_whole_drive_is_refused(self, model: ProjectArchivistModel):
+        assert model.project_path is not None
+        model.project_path = pathlib.Path(model.project_path.anchor)
+        with pytest.raises(ValueError):
+            model.determine_target_folder()
 
 
 @pytest.mark.unit

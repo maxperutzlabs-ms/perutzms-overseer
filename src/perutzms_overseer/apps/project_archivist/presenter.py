@@ -43,11 +43,19 @@ class ProjectArchivistPresenter(AppPresenterInterface[ProjectArchivistView]):
             return
         self.model.archive_path = path
         self.view.set_destination(path)
+        self._update_archive_button()
 
     def _update_project_path(self, path: pathlib.Path):
         """Update the project path, to be used from within this module."""
         self.model.project_path = path
         self.view.set_project(path)
+        self._update_archive_button()
+
+    def _update_archive_button(self):
+        """Allow archiving only if the project and the destination are set."""
+        self.view.set_archive_enabled(
+            self.model.project_path is not None and self.model.archive_path is not None
+        )
 
     def _on_create_archive_requested(self):
         """Handle archive creation request."""
@@ -58,19 +66,18 @@ class ProjectArchivistPresenter(AppPresenterInterface[ProjectArchivistView]):
         if not self._path_is_valid(self.model.archive_path):
             logger.warning("No valid destination path selected")
             self.view.show_error("No valid destination path selected.")
+            return
 
         logger.info("Archiving project, this may take a while")
         self.view.show_info("Archiving project, this may take a while.")
         try:
-            self.model.archive_project()
+            archive_folder = self.model.archive_project()
         except Exception as e:
             logger.error("An error occurred while archiving the project", exc_info=True)
             self.view.show_error(f"An error occurred while archiving the project:\n{e}")
         else:
-            logger.info("Project successfully archived at: %s", self.model.archive_path)
-            self.view.show_info(
-                f"Project successfully archived at: {self.model.archive_path}."
-            )
+            logger.info("Project successfully archived at: %s", archive_folder)
+            self.view.show_info(f"Project successfully archived at: {archive_folder}")
 
     def _setup_view_connections(self):
         """Set up signal connections from view to presenter."""

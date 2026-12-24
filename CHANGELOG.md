@@ -23,6 +23,9 @@
 - An invalid regular expression in the Fasta Manager is now rejected with a message, and the last valid one stays in use. A FASTA file that cannot be read gives a warning and no longer stops the scan.
 - A mistake in the settings file no longer prevents the app from starting. The app uses the default settings, leaves the file unchanged and shows the file, the line and the problem. Sections without content are accepted, and unknown sections give a warning in the log panel.
 - Invalid regular expressions in the settings file are now ignored with a warning in the log panel, and the default is used instead. If one pattern in an exclusion list of the Project Archivist is invalid, the whole default list is used.
+- The Project Archivist no longer overwrites or mixes with an existing archive. If the folder exists, the new archive gets the date in its name, for example `project_2026-12-24`, and also a number if that name is taken too.
+- The Project Archivist now refuses a destination where the archive would be written into the project itself, for example the project's parent folder.
+- "Archive Project" can now only be clicked when a project and a destination are selected, and the message at the end names the folder of the new archive.
 - The Project Archivist now names the cause when archiving fails.
 - Removed an unused signal that made PySide6 print a `RuntimeWarning` at startup.
 - Log a warning instead of failing when a scanned FASTA file cannot be parsed or is not UTF-8 encoded.

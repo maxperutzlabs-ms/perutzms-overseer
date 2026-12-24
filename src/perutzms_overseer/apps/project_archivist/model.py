@@ -31,6 +31,7 @@ class ProjectArchivistModel:
 
     def __init__(self):
         self.archive_repository = None
+        self.archive_path = None
         self.project_path = None
         self.exclusion_patterns_archive = []
         self.exclusion_patterns_zip = []
@@ -45,13 +46,54 @@ class ProjectArchivistModel:
         if self.settings.archive_repository is not None:
             self.archive_repository = pathlib.Path(self.settings.archive_repository)
 
-    def archive_project(self):
-        """Create and prepare the archive directory."""
-        archive_path = self.archive_path
-        if archive_path is None or not archive_path.exists():
-            raise ValueError("Archive path not set or does exist")
-        if not self.project_path:
-            raise ValueError("Project path not set")
+    def determine_target_folder(self) -> pathlib.Path:
+        """Determine the folder for a new archive, without creating it.
+
+        The folder is named like the project. If it exists already, the date and, if
+        necessary, a counter are added to the name.
+
+        Raises:
+            ValueError: If the project or the destination is not set, or if the archive
+                and the project would be in the same folder or one inside the other.
+            NotADirectoryError: If the project or the destination is not an existing
+                folder.
+        """
+        if self.project_path is None:
+            raise ValueError("No project folder is selected.")
+        if self.archive_path is None:
+            raise ValueError("No destination folder is selected.")
+        for folder in (self.project_path, self.archive_path):
+            if not folder.is_dir():
+                raise NotADirectoryError(
+                    f"The folder {folder} does not exist or cannot be reached."
+                )
+
+        project_path = self.project_path.resolve()
+        if not project_path.name:
+            raise ValueError(
+                f"{self.project_path} is a whole drive. Select a project folder."
+            )
+        target_folder = self.archive_path / project_path.name
+        resolved_target = target_folder.resolve()
+        if resolved_target.is_relative_to(project_path) or project_path.is_relative_to(
+            resolved_target
+        ):
+            raise ValueError(
+                f"The archive folder {target_folder} would overlap with the project"
+                f" {self.project_path}. Select a destination outside the project and"
+                " its parent folder."
+            )
+        return _find_unused_folder(target_folder)
+
+    def archive_project(self) -> pathlib.Path:
+        """Archive the project into a new folder in the selected destination.
+
+        Returns:
+            The folder that contains the archive.
+        """
+        target_folder = self.determine_target_folder()
+        # Set, because determine_target_folder raises an error otherwise
+        assert self.project_path is not None
 
         files_for_archive = _select_files_from_project(
             self.project_path, self.exclusion_patterns_archive
@@ -65,24 +107,39 @@ class ProjectArchivistModel:
         files_for_copy = [f for f in files_for_archive if f not in files_for_zip]
         notebooks_in_archive = _select_notebook_files(files_for_archive)
 
-        logger.info("Copying %d files to %s", len(list(files_for_copy)), archive_path)
-        _copy_to_destination(self.project_path, archive_path, files_for_copy)
+        logger.info("Copying %d files to %s", len(list(files_for_copy)), target_folder)
+        target_folder.mkdir()
+        _copy_to_target(self.project_path, target_folder, files_for_copy)
         logger.info("Successfully copied files")
 
         logger.info("Converting %d notebooks to html.", len(list(notebooks_in_archive)))
         notebook_html_files = _convert_notebook_to_html(notebooks_in_archive)
-        logger.info("Moving html notebooks to %s", archive_path)
-        _copy_to_destination(
-            self.project_path, archive_path, notebook_html_files, move_files=True
+        logger.info("Moving html notebooks to %s", target_folder)
+        _copy_to_target(
+            self.project_path, target_folder, notebook_html_files, move_files=True
         )
 
         logger.info(
             "Zipping %d files, and copying to %s",
             len(list(files_for_zip)),
-            archive_path,
+            target_folder,
         )
-        _zip_and_copy_to_destination(self.project_path, archive_path, files_for_zip)
+        _zip_and_copy_to_target(self.project_path, target_folder, files_for_zip)
         logger.info("Successfully zipped and copied files")
+        return target_folder
+
+
+def _find_unused_folder(folder: pathlib.Path) -> pathlib.Path:
+    """Return the folder, or the first dated name next to it that does not exist."""
+    if not folder.exists():
+        return folder
+    dated_folder = folder.with_name(f"{folder.name}_{datetime.date.today()}")
+    candidate = dated_folder
+    counter = 2
+    while candidate.exists():
+        candidate = dated_folder.with_name(f"{dated_folder.name}_{counter}")
+        counter += 1
+    return candidate
 
 
 def _select_files_from_project(
@@ -174,54 +231,43 @@ def _select_files_for_zipping(
     return selected_files
 
 
-def _copy_to_destination(
+def _copy_to_target(
     project_folder: pathlib.Path,
-    destination: pathlib.Path,
+    target_folder: pathlib.Path,
     file_list: Iterable[pathlib.Path],
     move_files: bool = False,
 ):
-    """Copy files from project_folder to destination/project_folder.
+    """Copy files from project_folder to target_folder, keeping their relative paths.
 
     Args:
         project_folder: Path to the source project folder
-        destination: Path to the destination folder (without project name)
+        target_folder: Path to the folder of this archive
         file_list: List of files to be copied.
         move_files: If True, move files instead of copying them
     """
-    project_name = project_folder.name
-    dest_project_folder = destination / project_name
-    dest_project_folder.mkdir(parents=True, exist_ok=True)
-
     for file_path in file_list:
         rel_path = file_path.relative_to(project_folder)
-        dest_file_path = dest_project_folder / rel_path
+        dest_file_path = target_folder / rel_path
         dest_file_path.parent.mkdir(parents=True, exist_ok=True)
         if not move_files:
             shutil.copy2(file_path, dest_file_path)
         else:
             shutil.move(file_path, dest_file_path)
 
-    return dest_project_folder
 
-
-def _zip_and_copy_to_destination(
+def _zip_and_copy_to_target(
     project_folder: pathlib.Path,
-    destination: pathlib.Path,
+    target_folder: pathlib.Path,
     file_list: Iterable[pathlib.Path],
 ):
-    """Create a zip file from file_list and copy it to destination/project_folder_name.
+    """Create a zip file from file_list, named like target_folder, and copy it there.
 
     Args:
         project_folder: Path to the source project folder
-        destination: Path to the destination folder (without project name)
+        target_folder: Path to the folder of this archive
         file_list: List of files to be copied.
     """
-    project_name = project_folder.name
-    zip_file_name = f"{project_name}.zip"
-    dest_project_folder = destination / project_name
-    dest_zip_file_path = dest_project_folder / zip_file_name
-
-    dest_project_folder.mkdir(parents=True, exist_ok=True)
+    zip_file_name = f"{target_folder.name}.zip"
     with tempfile.TemporaryDirectory() as temp_dir:
         temp_dir_path = pathlib.Path(temp_dir)
         temp_zip_file_path = temp_dir_path / zip_file_name
@@ -231,9 +277,7 @@ def _zip_and_copy_to_destination(
                 rel_path = file_path.relative_to(project_folder)
                 zipf.write(file_path, arcname=rel_path)
 
-        dest_project_folder = destination / project_name
-        dest_project_folder.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(temp_zip_file_path, dest_zip_file_path)
+        shutil.copy2(temp_zip_file_path, target_folder / zip_file_name)
 
 
 def _convert_notebook_to_html(notebook_paths: list[pathlib.Path]) -> list[pathlib.Path]:

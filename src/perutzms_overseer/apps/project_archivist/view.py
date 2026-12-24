@@ -35,9 +35,8 @@ class ProjectArchivistView(QWidget):
     def set_project(self, path: pathlib.Path | None):
         self.project_select_widget.set_path(path)
 
-        # TODO: only enable if path is valid
-        # self.create_archive_button.setEnabled(True)
-        # self.create_archive_button.setEnabled(False)
+    def set_archive_enabled(self, enabled: bool):
+        self.create_archive_button.setEnabled(enabled)
 
     def show_error(self, message):
         """Show an error message dialog."""
@@ -73,6 +72,7 @@ class ProjectArchivistView(QWidget):
 
         # Action buttons
         self.create_archive_button = QPushButton("Archive Project")
+        self.create_archive_button.setEnabled(False)
 
         # Window layout
         folder_layout = QGridLayout()
