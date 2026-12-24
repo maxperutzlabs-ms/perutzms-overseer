@@ -75,5 +75,32 @@ To test a build without releasing, run the "Build executable" workflow by hand f
 3. **Subsequent launches** use the local cache and start immediately.
 4. To uninstall and free disk space, run the following before deleting the `.exe`:
    ```sh
-   perutzms-overseer.exe self remove
+   .\perutzms-overseer-<version>.exe self remove
    ```
+
+### Settings
+
+The button "Open settings" below the log panel opens the settings file. Changes take effect after a restart of the app.
+
+Each minor version of the app has its own file, `%LOCALAPPDATA%\perutzms\perutzms-overseer\<major>.<minor>\config.yaml`, for example in the folder `0.4` for all 0.4 versions. It is created with the default settings at the first start. Settings of earlier versions are not transferred: copy your own values, such as folder paths, but not the whole file, because it contains the old defaults.
+
+### What a project archive contains
+
+The Project Archivist creates a folder with the name of the project in the selected destination. The `data` folder is stored in a zip file, except for Spectronaut files (`.sne`), which are copied. Everything else is copied, and each Jupyter notebook also gets an HTML version.
+
+With the default settings, these files and folders are **not** archived:
+
+- In `data/raw`, including its subfolders: raw data and converted raw data, which are files and folders ending in `.raw`, `.d`, `.d.zip`, `.mgf`, `.mzML`, `.mzBIN` or `.htrms`.
+- In `data/processed`, including its subfolders: everything named exactly `p0` or `n0` (temporary MaxQuant folders).
+- In `data/fasta`, including its subfolders: index files ending in `.pepindex` or `.fasta.fas`.
+- Python environments (`.venv`) and notebook backups (`.ipynb_checkpoints`) anywhere in the project, and the folders `src/__pycache__` and `src/.mypy_cache`.
+
+Regardless of the settings, empty folders and the content of links to other folders are not archived either.
+
+Before archiving starts, a dialog lists what will be skipped. The file `archive_summary.txt` in the archive contains the same list. Empty folders are not listed.
+
+An existing archive is never changed. If the folder exists already, the new archive gets the date in its name, for example `project_2026-12-24`. A folder ending in `.incomplete` is an unfinished archive, for example after an error or a cancel. Do not delete a project that has only such a folder.
+
+### Log file
+
+The button "Open log folder" below the log panel opens the folder with the log file, `%LOCALAPPDATA%\perutzms\perutzms-overseer\Logs\overseer.log`.

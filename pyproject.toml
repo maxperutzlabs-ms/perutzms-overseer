@@ -20,8 +20,9 @@ classifiers = [
 ]
 dependencies = [
     "nbconvert>=7.16.6",
-    "pandas>=2.2.3",
-    "profasta>=0.2.0",
+    "nbformat>=5.7",
+    "pandas>=2.2.3,<3.2",
+    "profasta>=0.2.0,<0.3",
     "pyside6-essentials>=6.12.1,<6.13",
     "platformdirs>=2.0",
     "pyyaml>=6.0.2",

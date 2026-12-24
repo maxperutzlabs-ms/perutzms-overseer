@@ -2,6 +2,16 @@
 
 ## [Unreleased]
 
+**Check archives that were created with version 0.3.0 or earlier**, especially before you delete a project. They can be incomplete, in some cases although the app reported success:
+
+- **No zip file in the archive folder:** the archiving stopped before it was finished, and at least the content of the `data` folder is missing, except for `.sne` files. If the zip file cannot be opened, copying it was interrupted. Archive the project again.
+- **Single files or folders are missing without a message:** the rules for skipping raw data and temporary files also matched longer names. Compare these places with the project:
+  - `data/raw`, including its subfolders: names that contain `.d`, `.raw`, `.mgf`, `.mzml` or `.mzbin` anywhere, for example `sample_list.docx`, `run.design.tsv`, `x.raw.tsv` or a folder `2026.december`.
+  - Subfolders of `data/processed`: names that start with `p0` or `n0`, for example `p01_table.txt`.
+  - `data/fasta`, including its subfolders: names that contain `.pepindex` or `.fasta.fas` anywhere, for example `human.fasta.fasta`.
+  - The whole project: names that contain `venv`, for example a folder `myvenv`. Folders that could not be read are missing too.
+- **Archives with the same name:** archiving into an existing archive folder replaced its zip file and all files with the same name.
+
 ### Added
 - The project is now licensed under the Apache License 2.0.
 - Scanning the FASTA directory now also checks for empty sequences and characters outside ASCII `A-Z` and logs warnings when found.
@@ -12,8 +22,9 @@
 - Archiving now runs in the background, so the window stays usable. The Project Archivist shows the progress and has a "Cancel" button. A cancelled archive stays in its `.incomplete` folder. If the app is closed during archiving, it asks first.
 
 ### Changed
-- Renamed the project to `perutzms-overseer` (repository, package and executable). The window is now titled PerutzMS Overseer. Before you use the new executable, run `perutz-ms-overseer.exe self remove` on the old one.
+- Renamed the project to `perutzms-overseer` (repository, package and executable). The window is now titled PerutzMS Overseer. Before you use the new executable, run `.\perutz-ms-overseer-<version>.exe self remove` on the old one.
 - Require `profasta>=0.2.0`.
+- New installations no longer use untested minor versions of PySide6, pandas and profasta, so that a new release of these packages cannot break the app.
 - Each minor version of the app now has its own settings file, for example `%LOCALAPPDATA%\perutzms\perutzms-overseer\0.4\config.yaml`, and creates it with the current defaults on its first start. This way, corrected defaults also reach existing users. Settings of earlier versions are not transferred: copy your own values, such as folder paths, from the old `config.yaml` in `%LOCALAPPDATA%\perutzms\perutzms-overseer`, but not the whole file, because it contains the old defaults.
 - The app now installs only the part of PySide6 that it needs (`pyside6-essentials`), so the first start downloads less and the installation takes up less disk space.
 - The app now runs on Python 3.15, with updated dependencies (PySide6 6.12, pandas 3, qt-material 2.17).

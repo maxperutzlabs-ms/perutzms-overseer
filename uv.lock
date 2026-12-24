@@ -510,6 +510,7 @@ version = "0.4.0.dev1"
 source = { editable = "." }
 dependencies = [
     { name = "nbconvert" },
+    { name = "nbformat" },
     { name = "pandas" },
     { name = "platformdirs" },
     { name = "profasta" },
@@ -531,9 +532,10 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "nbconvert", specifier = ">=7.16.6" },
-    { name = "pandas", specifier = ">=2.2.3" },
+    { name = "nbformat", specifier = ">=5.7" },
+    { name = "pandas", specifier = ">=2.2.3,<3.2" },
     { name = "platformdirs", specifier = ">=2.0" },
-    { name = "profasta", specifier = ">=0.2.0" },
+    { name = "profasta", specifier = ">=0.2.0,<0.3" },
     { name = "pyside6-essentials", specifier = ">=6.12.1,<6.13" },
     { name = "pyyaml", specifier = ">=6.0.2" },
     { name = "qt-material", specifier = ">=2.14" },
