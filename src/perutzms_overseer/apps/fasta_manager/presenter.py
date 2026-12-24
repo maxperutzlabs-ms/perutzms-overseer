@@ -1,5 +1,6 @@
 import logging
 import pathlib
+import re
 from typing import TypeGuard
 
 from perutzms_overseer.apps.fasta_manager.model import FastaManagerModel
@@ -23,19 +24,23 @@ class FastaManagerPresenter(AppPresenterInterface[FastaManagerView]):
 
     def apply_settings(self, settings: dict) -> None:
         self.model.apply_settings(settings)
-        self._update_regex(self.model.regex_pattern)
+        self._update_regex(self.model.settings.regex_pattern)
         if self.model.settings.repository_path is not None:
             self._update_repository_path(
                 pathlib.Path(self.model.settings.repository_path)
             )
 
     def update_project_path(self, path: pathlib.Path):
-        if not path.exists():
-            return
+        if not path.is_dir():
+            raise FileNotFoundError(f"Project folder not found: {path}")
         _destination_directory = path / self.model.root_directory_fasta_subdir
-        if not _destination_directory.exists():
+        if not _destination_directory.is_dir():
             _destination_directory = path
-        self._update_destination(_destination_directory)
+        if self.model.destination_directory == _destination_directory:
+            # Loading the same project again repeats a scan that failed before
+            self._scan_destination_directory()
+        else:
+            self._update_destination(_destination_directory)
 
     def _setup_view_connections(self):
         self.view.destination_selected.connect(self._update_destination)
@@ -65,12 +70,27 @@ class FastaManagerPresenter(AppPresenterInterface[FastaManagerView]):
         if self.model.destination_directory == path:
             return
 
-        self.model.destination_directory = path
-        self.view.set_destination(self.model.destination_directory)
+        # Empty the list first, so that a failed scan cannot leave the old files in it
+        self.model.set_destination_directory(path)
+        self.view.set_fasta_files(self.model.fasta_files_in_destination)
+        self.view.set_destination(path)
         self._scan_destination_directory()
 
     def _update_regex(self, regex_pattern: str):
-        self.model.regex_pattern = regex_pattern
+        """Use a new pattern, or keep the current one if the new one is invalid."""
+        try:
+            self.model.set_regex_pattern(regex_pattern)
+        except re.error as error:
+            logger.warning("Invalid regex %r ignored: %s", regex_pattern, error)
+            # Restore the text first: the dialog takes the focus from the text field,
+            # which can report its text again
+            self.view.set_regex(self.model.regex_pattern)
+            self.view.show_error(
+                f"{regex_pattern!r} is not a valid regular expression: {error}.\n\n"
+                f"The previous one is still used: {self.model.regex_pattern}\n\n"
+                r"Example that selects all files ending with .fasta: .*\.fasta$"
+            )
+            return
         self.view.set_regex(self.model.regex_pattern)
 
     def _update_repository_path(self, path: pathlib.Path | None):

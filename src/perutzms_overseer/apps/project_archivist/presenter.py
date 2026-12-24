@@ -28,8 +28,8 @@ class ProjectArchivistPresenter(AppPresenterInterface[ProjectArchivistView]):
 
     def update_project_path(self, path: pathlib.Path):
         """Update the project path from outside the module."""
-        if not path.exists():
-            return
+        if not path.is_dir():
+            raise FileNotFoundError(f"Project folder not found: {path}")
         # Reset the selected archive path to nothing when a new project is activated.
         if self.model.project_path != path:
             self.model.archive_path = None

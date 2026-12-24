@@ -25,17 +25,32 @@ class FastaManagerModel:
     def __init__(self):
         self.destination_directory = None
         self.root_directory_fasta_subdir = ""
-        self.regex_pattern = ""
         self.fasta_files_in_destination = []
         self.fasta_repository_path = None
         self.contaminants_url = None
         self.settings = FastaManagerSettings()
+        self.regex_pattern = self.settings.regex_pattern
 
     def apply_settings(self, data: dict) -> None:
+        # The presenter applies the regex pattern, because it reports an invalid one
         self.settings.update_from_dict(data)
         self.root_directory_fasta_subdir = self.settings.fasta_subdirectory
-        self.regex_pattern = self.settings.regex_pattern
         self.contaminants_url = self.settings.contaminants_github_url
+
+    def set_regex_pattern(self, pattern: str) -> None:
+        """Set the pattern that selects FASTA files by name.
+
+        Raises:
+            re.error: If `pattern` is not a valid regular expression. The previous
+                pattern is kept.
+        """
+        re.compile(pattern)
+        self.regex_pattern = pattern
+
+    def set_destination_directory(self, path: pathlib.Path) -> None:
+        """Set the destination and forget the FASTA files of the previous one."""
+        self.destination_directory = path
+        self.fasta_files_in_destination = []
 
     def update_fasta_files_in_destination(self):
         if self.destination_directory is None:
@@ -134,6 +149,9 @@ def _validate_fasta_file(path: pathlib.Path) -> None:
         records = list(profasta.io.parse_fasta(path))
     except ValueError as error:
         logger.warning("%s", error)
+        return
+    except OSError as error:
+        logger.warning("Cannot read FASTA file '%s': %s", path, error)
         return
 
     header_issues = profasta.validation.find_header_ascii_issues(records)

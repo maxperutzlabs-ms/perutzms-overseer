@@ -27,10 +27,10 @@ class NotebookManagerPresenter(AppPresenterInterface[NotebookManagerView]):
             )
 
     def update_project_path(self, path: pathlib.Path):
-        if not path.exists():
-            return
+        if not path.is_dir():
+            raise FileNotFoundError(f"Project folder not found: {path}")
         _destination_directory = path / self.model.root_directory_notebook_subdir
-        if not _destination_directory.exists():
+        if not _destination_directory.is_dir():
             _destination_directory = path
         self._update_destination(_destination_directory)
 

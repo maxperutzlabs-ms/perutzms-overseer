@@ -124,16 +124,16 @@ def main():
     user_config = load_user_config()
 
     # Register and setup the project manager and the apps
-    registered_apps = []
+    registered_apps: dict[str, AppPresenterInterface] = {}
     for app_key, (app_class, display_name) in APP_LIST.items():
         app = app_class()
         main_window.register_app(app, display_name)
         app.apply_settings(user_config.get(app_key, {}))
-        registered_apps.append(app)
+        registered_apps[display_name] = app
 
     project_manager = PROJECT_MANAGER_APP()
     project_manager.connect_on_project_loaded(
-        _create_project_path_updater(registered_apps)
+        _create_project_path_updater(registered_apps, project_manager.view.show_error)
     )
     main_window.register_project_manager(project_manager)
 
@@ -142,16 +142,53 @@ def main():
 
 
 def _create_project_path_updater(
-    apps: list[AppPresenterInterface],
-) -> Callable[[pathlib.Path], None]:
+    apps: dict[str, AppPresenterInterface], show_error: Callable[[str], None]
+) -> Callable[[pathlib.Path], bool]:
     """Create a function that updates the project path for all apps.
 
+    An error in one app does not stop the update of the others. All errors are
+    logged and shown together at the end.
+
     TODO: This should be replaced with a signal/event system.
+
+    Args:
+        apps: The apps to update, by display name.
+        show_error: Function that shows an error message to the user.
+
+    Returns:
+        A function that returns True if at least one app was updated.
     """
 
-    def _update_app_project_paths(project_path: pathlib.Path):
-        for app in apps:
-            app.update_project_path(project_path)
+    def _update_app_project_paths(project_path: pathlib.Path) -> bool:
+        failures = []
+        for name, app in apps.items():
+            try:
+                app.update_project_path(project_path)
+            except Exception as error:
+                LOGGER.error(
+                    "%s could not load the project %s: %s",
+                    name,
+                    project_path,
+                    error,
+                    exc_info=True,
+                )
+                failures.append(f"{name}: {str(error) or type(error).__name__}")
+        any_updated = len(failures) < len(apps)
+        if failures:
+            if any_updated:
+                consequence = (
+                    "These tools may still use the previous project. Check the folders"
+                    " they show before you use them. All other tools use the new"
+                    " project."
+                )
+            else:
+                consequence = "The previous project stays active."
+            show_error(
+                f"The project {project_path.name!r} could not be loaded in:\n\n"
+                + "\n".join(failures)
+                + f"\n\n{consequence}"
+            )
+        return any_updated
 
     return _update_app_project_paths
 

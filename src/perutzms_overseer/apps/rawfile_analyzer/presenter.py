@@ -21,10 +21,10 @@ class RawfileAnalyzerPresenter(AppPresenterInterface[RawfileAnalyzerView]):
         self.model.apply_settings(settings)
 
     def update_project_path(self, path: pathlib.Path):
-        if not path.exists():
-            return
+        if not path.is_dir():
+            raise FileNotFoundError(f"Project folder not found: {path}")
         _rawfile_directory = path / self.model.root_directory_rawfile_subdir
-        if not _rawfile_directory.exists():
+        if not _rawfile_directory.is_dir():
             _rawfile_directory = path
         self._update_rawfile_dir(_rawfile_directory)
 

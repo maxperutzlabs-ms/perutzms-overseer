@@ -12,12 +12,12 @@ logger = logging.getLogger(__name__)
 class ProjectManagerPresenter(AppPresenterInterface[ProjectManagerView]):
     view: ProjectManagerView
     model: ProjectManagerModel
-    _on_project_loaded: Callable[[pathlib.Path], None]
+    _on_project_loaded: Callable[[pathlib.Path], bool]
 
     def __init__(self):
         self.view = ProjectManagerView()
         self.model = ProjectManagerModel()
-        self._on_project_loaded = lambda x: None
+        self._on_project_loaded = lambda x: True
 
         self._setup_view_connections()
 
@@ -27,8 +27,13 @@ class ProjectManagerPresenter(AppPresenterInterface[ProjectManagerView]):
         self.model.project_path = path
         self.view.set_project_path(self.model.project_path)
 
-    def connect_on_project_loaded(self, callback: Callable[[pathlib.Path], None]):
-        """Connect callback to project activation."""
+    def connect_on_project_loaded(self, callback: Callable[[pathlib.Path], bool]):
+        """Connect callback to project activation.
+
+        Args:
+            callback: Function that loads the project into the tools. If it returns
+                False, the previous project stays the active one.
+        """
         self._on_project_loaded = callback
 
     def _setup_view_connections(self):
@@ -50,18 +55,16 @@ class ProjectManagerPresenter(AppPresenterInterface[ProjectManagerView]):
             self.view.show_error(f"Failed to create project structure:\n{str(e)}")
 
     def _load_project(self):
-        logger.debug("Loading project path: %s", self.model.project_path)
-        if self.model.project_path is None or not self.model.project_path.is_dir():
+        project_path = self.model.project_path
+        logger.debug("Loading project path: %s", project_path)
+        if project_path is None or not project_path.is_dir():
             logger.warning(
-                "Cannot load project, invalid project path selected: %s",
-                self.model.project_path,
+                "Cannot load project, invalid project path selected: %s", project_path
             )
             self.view.show_error("Cannot load project, invalid project path selected")
             return
-        self.view.set_active_project_label_text(
-            f"<b>{self.model.project_path.name}</b>"
-        )
-        self._on_project_loaded(self.model.project_path)
+        if self._on_project_loaded(project_path):
+            self.view.set_active_project_label_text(f"<b>{project_path.name}</b>")
 
 
 if __name__ == "__main__":

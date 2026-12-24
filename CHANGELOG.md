@@ -16,6 +16,9 @@
 - Release tags now start with a `v`, for example `v0.3.0`. The tags of earlier releases were renamed.
 
 ### Fixed
+- If a tool fails while a project is loaded, the other tools now still switch to the new project, and a message names the tool that failed. Before, the Project Archivist could archive the previous project while the window showed the new one.
+- The Fasta Manager now empties its file list when the destination changes, so that a failed scan can no longer combine proteins of the previous project.
+- An invalid regular expression in the Fasta Manager is now rejected with a message, and the last valid one stays in use. A FASTA file that cannot be read gives a warning and no longer stops the scan.
 - The Project Archivist now names the cause when archiving fails.
 - Removed an unused signal that made PySide6 print a `RuntimeWarning` at startup.
 - Log a warning instead of failing when a scanned FASTA file cannot be parsed or is not UTF-8 encoded.
