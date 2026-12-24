@@ -3,7 +3,10 @@ import pathlib
 from typing import TypeGuard
 
 from perutzms_overseer.apps.interface import AppPresenterInterface
-from perutzms_overseer.apps.project_archivist.model import ProjectArchivistModel
+from perutzms_overseer.apps.project_archivist.model import (
+    ProjectArchivistModel,
+    create_archive,
+)
 from perutzms_overseer.apps.project_archivist.view import ProjectArchivistView
 
 logger = logging.getLogger(__name__)
@@ -71,7 +74,7 @@ class ProjectArchivistPresenter(AppPresenterInterface[ProjectArchivistView]):
         logger.info("Archiving project, this may take a while")
         self.view.show_info("Archiving project, this may take a while.")
         try:
-            archive_folder = self.model.archive_project()
+            archive_folder = create_archive(self.model.scan_project())
         except Exception as e:
             logger.error("An error occurred while archiving the project", exc_info=True)
             self.view.show_error(f"An error occurred while archiving the project:\n{e}")

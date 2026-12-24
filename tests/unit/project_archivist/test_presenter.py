@@ -25,7 +25,7 @@ class TestProjectArchivistPresenter:
         presenter.model.archive_path = tmp_path
         shown_errors: list[str] = []
         uncaught_errors: list[object] = []
-        monkeypatch.setattr(presenter.model, "archive_project", fail)
+        monkeypatch.setattr(presenter.model, "scan_project", fail)
         monkeypatch.setattr(presenter.view, "show_info", lambda message: None)
         monkeypatch.setattr(presenter.view, "show_error", shown_errors.append)
         monkeypatch.setattr(

@@ -4,18 +4,68 @@ import os
 import pathlib
 import re
 import shutil
-import tempfile
+import time
 import warnings
 import zipfile
-from collections.abc import Iterable
-from typing import cast
+import zlib
+from collections.abc import Callable
+from dataclasses import dataclass
+from typing import IO, cast
 
 import nbconvert.exporters
 import nbformat
 
+from perutzms_overseer import __version__
 from perutzms_overseer.apps.project_archivist.settings import ProjectArchivistSettings
 
 logger = logging.getLogger(__name__)
+
+# Called with the current stage, the amount done and the total amount of this stage
+type ProgressCallback = Callable[[str, int, int], None]
+
+_CHUNK_SIZE = 4 * 1024 * 1024
+_RENAME_ATTEMPTS = 5
+_RENAME_PAUSE_SECONDS = 2.0
+
+
+class ArchiveCancelledError(Exception):
+    """Raised by `create_archive()` when the user cancels it."""
+
+
+@dataclass(frozen=True)
+class ProjectFile:
+    """A file in the project folder, with its size in bytes during the scan."""
+
+    path: pathlib.Path
+    size: int
+
+
+@dataclass(frozen=True)
+class ArchivePlan:
+    """Result of a project scan: what an archive will contain and where it goes.
+
+    Attributes:
+        project_path: Folder of the project.
+        target_folder: Folder of the finished archive.
+        files_to_copy: Files that are copied one by one.
+        files_to_zip: Files that are added to the zip file.
+        skipped_files: Files that the archive rules leave out.
+        skipped_folders: Folders that are left out with everything in them, because of
+            the archive rules or because they are links to another folder. Their content
+            is not scanned.
+    """
+
+    project_path: pathlib.Path
+    target_folder: pathlib.Path
+    files_to_copy: list[ProjectFile]
+    files_to_zip: list[ProjectFile]
+    skipped_files: list[ProjectFile]
+    skipped_folders: list[pathlib.Path]
+
+    @property
+    def incomplete_folder(self) -> pathlib.Path:
+        """Folder that holds the archive until it is finished and checked."""
+        return self.target_folder.with_name(f"{self.target_folder.name}.incomplete")
 
 
 class ProjectArchivistModel:
@@ -85,48 +135,136 @@ class ProjectArchivistModel:
             )
         return _find_unused_folder(target_folder)
 
-    def archive_project(self) -> pathlib.Path:
-        """Archive the project into a new folder in the selected destination.
+    def scan_project(self) -> ArchivePlan:
+        """Determine what an archive of the project will contain, without writing.
 
-        Returns:
-            The folder that contains the archive.
+        Raises:
+            ValueError: If `determine_target_folder()` refuses the selected folders.
+            OSError: If a folder is missing, or if a file or folder cannot be read.
         """
         target_folder = self.determine_target_folder()
         # Set, because determine_target_folder raises an error otherwise
         assert self.project_path is not None
 
-        files_for_archive = _select_files_from_project(
+        files, skipped_files, skipped_folders = _select_files_from_project(
             self.project_path, self.exclusion_patterns_archive
         )
-        files_for_zip = _select_files_for_zipping(
-            files_for_archive,
-            self.project_path,
-            self.inclusion_folders_zip,
-            self.exclusion_patterns_zip,
+        paths_to_zip = set(
+            _select_files_for_zipping(
+                [file.path for file in files],
+                self.project_path,
+                self.inclusion_folders_zip,
+                self.exclusion_patterns_zip,
+            )
         )
-        files_for_copy = [f for f in files_for_archive if f not in files_for_zip]
-        notebooks_in_archive = _select_notebook_files(files_for_archive)
-
-        logger.info("Copying %d files to %s", len(list(files_for_copy)), target_folder)
-        target_folder.mkdir()
-        _copy_to_target(self.project_path, target_folder, files_for_copy)
-        logger.info("Successfully copied files")
-
-        logger.info("Converting %d notebooks to html.", len(list(notebooks_in_archive)))
-        notebook_html_files = _convert_notebook_to_html(notebooks_in_archive)
-        logger.info("Moving html notebooks to %s", target_folder)
-        _copy_to_target(
-            self.project_path, target_folder, notebook_html_files, move_files=True
+        return ArchivePlan(
+            project_path=self.project_path,
+            target_folder=target_folder,
+            files_to_copy=[file for file in files if file.path not in paths_to_zip],
+            files_to_zip=[file for file in files if file.path in paths_to_zip],
+            skipped_files=skipped_files,
+            skipped_folders=skipped_folders,
         )
 
-        logger.info(
-            "Zipping %d files, and copying to %s",
-            len(list(files_for_zip)),
-            target_folder,
-        )
-        _zip_and_copy_to_target(self.project_path, target_folder, files_for_zip)
-        logger.info("Successfully zipped and copied files")
-        return target_folder
+
+def create_archive(
+    plan: ArchivePlan,
+    report_progress: ProgressCallback = lambda stage, done, total: None,
+    is_cancelled: Callable[[], bool] = lambda: False,
+) -> pathlib.Path:
+    """Create and check the archive that a project scan has planned.
+
+    Everything is written into `plan.incomplete_folder`, which gets its final name as
+    the last action. This folder stays on disk after an error or if the user cancels.
+    The archiving stops at the first file that cannot be read. Only a notebook that
+    cannot be converted to HTML does not stop it, because the archive contains the
+    notebook itself.
+
+    Args:
+        plan: Result of `ProjectArchivistModel.scan_project()`.
+        report_progress: Function that is called with the name of the current stage, the
+            amount done and the total amount of this stage. It is called for each file
+            and for each chunk of a large file.
+        is_cancelled: Function that returns True if the archiving must stop. It is
+            checked as often as the progress is reported.
+
+    Returns:
+        The folder that contains the finished archive.
+
+    Raises:
+        ArchiveCancelledError: If `is_cancelled` returned True.
+        FileExistsError: If the archive or an unfinished archive with the same name
+            exists already.
+        OSError: If a file cannot be read or written, if the check finds a missing or
+            damaged file, or if the finished archive cannot be renamed.
+    """
+    folder = plan.incomplete_folder
+    for existing_folder in (plan.target_folder, folder):
+        if existing_folder.exists():
+            raise FileExistsError(
+                f"The folder {existing_folder} exists already. Rename or delete it, and"
+                " archive the project again."
+            )
+    progress = _Progress(report_progress, is_cancelled)
+
+    logger.info("Copying %d files to %s", len(plan.files_to_copy), folder)
+    folder.mkdir()
+    copied_sizes = _copy_files(plan, progress)
+
+    notebook_paths = _select_notebook_files(
+        [file.path for file in plan.files_to_copy + plan.files_to_zip]
+    )
+    logger.info("Converting %d notebooks to HTML", len(notebook_paths))
+    html_sizes, failed_notebooks = _convert_notebooks(plan, notebook_paths, progress)
+
+    logger.info("Zipping %d files", len(plan.files_to_zip))
+    # A restored project can contain the zip file and the summary of its old archive
+    zip_path = _find_unused_file(folder / f"{plan.target_folder.name}.zip")
+    zipped_sizes = _zip_files(plan, zip_path, progress)
+
+    logger.info("Checking the archive")
+    _check_written_files(copied_sizes | html_sizes, progress)
+    _check_zip(zip_path, zipped_sizes, progress)
+
+    summary = _create_summary(plan, copied_sizes, zipped_sizes, failed_notebooks)
+    summary_path = _find_unused_file(folder / "archive_summary.txt")
+    summary_path.write_text(summary, encoding="utf-8")
+    _rename_finished_archive(folder, plan.target_folder)
+    return plan.target_folder
+
+
+def format_size(size: int) -> str:
+    """Format a number of bytes with the units that the Windows Explorer uses."""
+    if size < 1024:
+        return f"{size} bytes"
+    value = size / 1024
+    for unit in ("KB", "MB", "GB"):
+        if value < 1024:
+            return f"{value:.1f} {unit}"
+        value /= 1024
+    return f"{value:.1f} TB"
+
+
+class _Progress:
+    """Progress of the current stage, which also stops the archiving on request."""
+
+    def __init__(self, report: ProgressCallback, is_cancelled: Callable[[], bool]):
+        self._report = report
+        self._is_cancelled = is_cancelled
+        self._stage = ""
+        self._done = 0
+        self._total = 0
+
+    def start(self, stage: str, total: int) -> None:
+        self._stage, self._done, self._total = stage, 0, total
+        self.advance(0)
+
+    def advance(self, amount: int) -> None:
+        if self._is_cancelled():
+            raise ArchiveCancelledError("The archiving was cancelled.")
+        # A file can have grown since the scan
+        self._done = min(self._done + amount, self._total)
+        self._report(self._stage, self._done, self._total)
 
 
 def _find_unused_folder(folder: pathlib.Path) -> pathlib.Path:
@@ -142,9 +280,19 @@ def _find_unused_folder(folder: pathlib.Path) -> pathlib.Path:
     return candidate
 
 
+def _find_unused_file(path: pathlib.Path) -> pathlib.Path:
+    """Return the path, or the first numbered name next to it that does not exist."""
+    candidate = path
+    counter = 2
+    while candidate.exists():
+        candidate = path.with_name(f"{path.stem}_{counter}{path.suffix}")
+        counter += 1
+    return candidate
+
+
 def _select_files_from_project(
     project_path: pathlib.Path, exclusion_patterns: list[str]
-) -> list[pathlib.Path]:
+) -> tuple[list[ProjectFile], list[ProjectFile], list[pathlib.Path]]:
     """Scan project files to determine which should be archived.
 
     Args:
@@ -154,27 +302,49 @@ def _select_files_from_project(
             a file or folder within the project directory.
 
     Returns:
-        List of Path objects for files that should be included
+        The files that should be included, the skipped files and the skipped folders
+
+    Raises:
+        OSError: If a file or folder cannot be read.
     """
     compiled_exclusion_patterns = [
         re.compile(pattern) for pattern in exclusion_patterns
     ]
 
     def should_exclude(file_path: pathlib.Path) -> bool:
-        path_str = file_path.as_posix()
+        path_str = file_path.relative_to(project_path).as_posix()
         return any(pattern.search(path_str) for pattern in compiled_exclusion_patterns)
 
+    def raise_error(error: OSError) -> None:
+        raise error
+
     selected_files = []
-    for root, dirs, files in os.walk(project_path, topdown=True):
+    skipped_files = []
+    skipped_folders = []
+    # Without onerror, os.walk leaves out folders that it cannot read
+    for root, dirs, files in os.walk(project_path, topdown=True, onerror=raise_error):
         current_directory = pathlib.Path(root)
-        relative_directory = current_directory.relative_to(project_path)
-        dirs[:] = [d for d in dirs if not should_exclude(relative_directory / d)]
+        entered_folders = []
+        for folder_name in dirs:
+            folder_path = current_directory / folder_name
+            if should_exclude(folder_path):
+                skipped_folders.append(folder_path)
+            elif folder_path.is_symlink() or folder_path.is_junction():
+                logger.warning("Skipping %s, a link to another folder", folder_path)
+                skipped_folders.append(folder_path)
+            else:
+                entered_folders.append(folder_name)
+        dirs[:] = entered_folders
 
         for file_name in files:
-            if not should_exclude(relative_directory / file_name):
-                selected_files.append(current_directory / file_name)
+            file_path = current_directory / file_name
+            if should_exclude(file_path):
+                # lstat, because a broken link must not stop the scan if it is skipped
+                skipped_files.append(ProjectFile(file_path, file_path.lstat().st_size))
+            else:
+                selected_files.append(ProjectFile(file_path, file_path.stat().st_size))
 
-    return selected_files
+    return selected_files, skipped_files, skipped_folders
 
 
 def _select_notebook_files(file_paths: list[pathlib.Path]) -> list[pathlib.Path]:
@@ -231,76 +401,214 @@ def _select_files_for_zipping(
     return selected_files
 
 
-def _copy_to_target(
-    project_folder: pathlib.Path,
-    target_folder: pathlib.Path,
-    file_list: Iterable[pathlib.Path],
-    move_files: bool = False,
-):
-    """Copy files from project_folder to target_folder, keeping their relative paths.
-
-    Args:
-        project_folder: Path to the source project folder
-        target_folder: Path to the folder of this archive
-        file_list: List of files to be copied.
-        move_files: If True, move files instead of copying them
-    """
-    for file_path in file_list:
-        rel_path = file_path.relative_to(project_folder)
-        dest_file_path = target_folder / rel_path
-        dest_file_path.parent.mkdir(parents=True, exist_ok=True)
-        if not move_files:
-            shutil.copy2(file_path, dest_file_path)
-        else:
-            shutil.move(file_path, dest_file_path)
+def _copy_files(plan: ArchivePlan, progress: _Progress) -> dict[pathlib.Path, int]:
+    """Copy files into the unfinished archive, and return the size of each copy."""
+    progress.start("Copying files", sum(file.size for file in plan.files_to_copy))
+    sizes = {}
+    for file in plan.files_to_copy:
+        copy_path = plan.incomplete_folder / file.path.relative_to(plan.project_path)
+        copy_path.parent.mkdir(parents=True, exist_ok=True)
+        with open(copy_path, "wb") as copy:
+            sizes[copy_path] = _copy_content(file.path, copy, progress)
+        shutil.copystat(file.path, copy_path)
+    return sizes
 
 
-def _zip_and_copy_to_target(
-    project_folder: pathlib.Path,
-    target_folder: pathlib.Path,
-    file_list: Iterable[pathlib.Path],
-):
-    """Create a zip file from file_list, named like target_folder, and copy it there.
-
-    Args:
-        project_folder: Path to the source project folder
-        target_folder: Path to the folder of this archive
-        file_list: List of files to be copied.
-    """
-    zip_file_name = f"{target_folder.name}.zip"
-    with tempfile.TemporaryDirectory() as temp_dir:
-        temp_dir_path = pathlib.Path(temp_dir)
-        temp_zip_file_path = temp_dir_path / zip_file_name
-
-        with zipfile.ZipFile(temp_zip_file_path, "w", zipfile.ZIP_DEFLATED) as zipf:
-            for file_path in file_list:
-                rel_path = file_path.relative_to(project_folder)
-                zipf.write(file_path, arcname=rel_path)
-
-        shutil.copy2(temp_zip_file_path, target_folder / zip_file_name)
+def _zip_files(
+    plan: ArchivePlan, zip_path: pathlib.Path, progress: _Progress
+) -> dict[str, int]:
+    """Create the zip file, and return the name and the size of each file in it."""
+    progress.start("Zipping files", sum(file.size for file in plan.files_to_zip))
+    sizes = {}
+    with zipfile.ZipFile(zip_path, "w") as archive:
+        for file in plan.files_to_zip:
+            name = file.path.relative_to(plan.project_path).as_posix()
+            # Zip files cannot store dates before 1980, which strict_timestamps rejects
+            info = zipfile.ZipInfo.from_file(file.path, name, strict_timestamps=False)
+            info.compress_type = zipfile.ZIP_DEFLATED
+            # Files over 2 GB need zip64
+            with archive.open(info, "w", force_zip64=True) as entry:
+                sizes[name] = _copy_content(file.path, entry, progress)
+    return sizes
 
 
-def _convert_notebook_to_html(notebook_paths: list[pathlib.Path]) -> list[pathlib.Path]:
-    """Convert Jupyter notebooks to HTML files, with the modification time as suffix."""
-    html_paths = []
-    for notebook_path in notebook_paths:
-        with open(notebook_path) as open_notebook_file:
-            notebook = cast(
-                nbformat.NotebookNode,
-                nbformat.read(open_notebook_file, as_version=4),
+def _copy_content(
+    source_path: pathlib.Path, destination: IO[bytes], progress: _Progress
+) -> int:
+    """Copy the content of a file in chunks, and return the number of bytes."""
+    size = 0
+    with open(source_path, "rb") as source:
+        while True:
+            try:
+                chunk = source.read(_CHUNK_SIZE)
+            except OSError as error:
+                # Unlike errors of open(), these do not name the file
+                raise OSError(f"Cannot read {source_path}: {error}") from error
+            if not chunk:
+                break
+            try:
+                destination.write(chunk)
+            except OSError as error:
+                raise OSError(
+                    f"Cannot write {source_path} to the archive: {error}"
+                ) from error
+            size += len(chunk)
+            progress.advance(len(chunk))
+        if size != os.fstat(source.fileno()).st_size:
+            raise OSError(
+                f"The file {source_path} changed while it was archived. Close the"
+                " program that uses it, and archive the project again."
             )
+    return size
 
-        html_exporter = nbconvert.exporters.HTMLExporter()
-        with warnings.catch_warnings():
-            warnings.simplefilter("ignore", UserWarning)
-            html_output, _ = html_exporter.from_notebook_node(notebook)
 
-        timestamp = notebook_path.stat().st_mtime
-        notebook_name = notebook_path.stem
-        suffix = datetime.datetime.fromtimestamp(timestamp).strftime("%Y%m%d-%H%M%S")
-        html_filepath = notebook_path.parent / f"{notebook_name}_{suffix}.html"
+def _convert_notebooks(
+    plan: ArchivePlan, notebook_paths: list[pathlib.Path], progress: _Progress
+) -> tuple[dict[pathlib.Path, int], list[pathlib.Path]]:
+    """Write an HTML version of each notebook into the unfinished archive.
 
-        with open(html_filepath, "w") as open_html_file:
-            open_html_file.write(html_output)
-        html_paths.append(html_filepath)
-    return html_paths
+    The modification time of the notebook is added to the name of the HTML file.
+
+    Returns:
+        The size of each HTML file, and the notebooks that could not be converted
+    """
+    progress.start("Converting notebooks", len(notebook_paths))
+    sizes = {}
+    failed_notebooks = []
+    for notebook_path in notebook_paths:
+        content = notebook_path.read_bytes()
+        try:
+            html = _convert_notebook_to_html(content)
+        except Exception as error:
+            logger.warning(
+                "Could not convert %s to HTML, the archive contains only the notebook"
+                " itself: %s",
+                notebook_path,
+                error,
+            )
+            failed_notebooks.append(notebook_path)
+        else:
+            timestamp = datetime.datetime.fromtimestamp(notebook_path.stat().st_mtime)
+            html_name = f"{notebook_path.stem}_{timestamp:%Y%m%d-%H%M%S}.html"
+            relative_folder = notebook_path.parent.relative_to(plan.project_path)
+            html_folder = plan.incomplete_folder / relative_folder
+            html_folder.mkdir(parents=True, exist_ok=True)
+            html_path = _find_unused_file(html_folder / html_name)
+            sizes[html_path] = html_path.write_bytes(html)
+        progress.advance(1)
+    return sizes, failed_notebooks
+
+
+def _convert_notebook_to_html(content: bytes) -> bytes:
+    """Convert the content of a Jupyter notebook file to that of an HTML file."""
+    notebook = cast(
+        nbformat.NotebookNode, nbformat.reads(content.decode("utf-8"), as_version=4)
+    )
+    html_exporter = nbconvert.exporters.HTMLExporter()
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", UserWarning)
+        html_output, _ = html_exporter.from_notebook_node(notebook)
+    return html_output.encode("utf-8")
+
+
+def _check_written_files(
+    expected_sizes: dict[pathlib.Path, int], progress: _Progress
+) -> None:
+    """Raise an error if a file in the archive is missing or has the wrong size."""
+    progress.start("Checking copied files", len(expected_sizes))
+    for path, expected_size in expected_sizes.items():
+        size = path.stat().st_size
+        if size != expected_size:
+            raise OSError(
+                f"The file {path} in the archive is incomplete: it has {size} instead"
+                f" of {expected_size} bytes. Archive the project again."
+            )
+        progress.advance(1)
+
+
+def _check_zip(
+    zip_path: pathlib.Path, expected_sizes: dict[str, int], progress: _Progress
+) -> None:
+    """Raise an error if a file in the zip is missing or damaged.
+
+    Like `ZipFile.testzip()`, this reads the whole zip and compares the checksums, but
+    it reports the progress and can be cancelled.
+    """
+    progress.start("Checking the zip file", sum(expected_sizes.values()))
+    damaged_message = f"The zip file {zip_path} is damaged. Archive the project again."
+    try:
+        with zipfile.ZipFile(zip_path) as archive:
+            sizes = {info.filename: info.file_size for info in archive.infolist()}
+            if sizes != expected_sizes:
+                raise OSError(damaged_message)
+            for name in sizes:
+                with archive.open(name) as entry:
+                    while chunk := entry.read(_CHUNK_SIZE):
+                        progress.advance(len(chunk))
+    except (zipfile.BadZipFile, zlib.error, EOFError) as error:
+        raise OSError(f"{damaged_message} ({error})") from error
+
+
+def _create_summary(
+    plan: ArchivePlan,
+    copied_sizes: dict[pathlib.Path, int],
+    zipped_sizes: dict[str, int],
+    failed_notebooks: list[pathlib.Path],
+) -> str:
+    """Create the text of the summary file."""
+
+    def relative(path: pathlib.Path) -> str:
+        return path.relative_to(plan.project_path).as_posix()
+
+    def section(title: str, lines: list[str]) -> list[str]:
+        return ["", f"{title}: {len(lines)}", *(f"  {line}" for line in lines)]
+
+    lines = [
+        f"Project: {plan.project_path}",
+        f"Archived: {datetime.datetime.now():%Y-%m-%d %H:%M}",
+        f"Created with: PerutzMS Overseer {__version__}",
+        "",
+        f"Copied files: {len(copied_sizes)}"
+        f" ({format_size(sum(copied_sizes.values()))})",
+        f"Files in the zip: {len(zipped_sizes)}"
+        f" ({format_size(sum(zipped_sizes.values()))} before compression)",
+        *section(
+            "Skipped files",
+            [f"{relative(f.path)} ({format_size(f.size)})" for f in plan.skipped_files],
+        ),
+        *section(
+            "Skipped folders, with everything in them",
+            [relative(path) for path in plan.skipped_folders],
+        ),
+        *section(
+            "Notebooks that could not be converted to HTML",
+            [relative(path) for path in failed_notebooks],
+        ),
+    ]
+    return "\n".join(lines) + "\n"
+
+
+def _rename_finished_archive(folder: pathlib.Path, target_folder: pathlib.Path) -> None:
+    """Give the finished archive its final name.
+
+    Windows refuses this while a file in the folder is open, for example during a virus
+    scan, so it is tried several times.
+    """
+    for attempt in range(1, _RENAME_ATTEMPTS + 1):
+        try:
+            folder.rename(target_folder)
+            return
+        except FileExistsError as error:
+            raise FileExistsError(
+                f"The archive is complete, but the folder {target_folder} was created"
+                f" by someone else meanwhile. Rename {folder} to an unused name"
+                " yourself."
+            ) from error
+        except OSError as error:
+            if attempt == _RENAME_ATTEMPTS:
+                raise OSError(
+                    f"The archive is complete, but the folder {folder} could not be"
+                    f" renamed. Close all programs that use files in it, and rename it"
+                    f" to {target_folder.name} yourself. ({error})"
+                ) from error
+            time.sleep(_RENAME_PAUSE_SECONDS)

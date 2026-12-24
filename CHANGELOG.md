@@ -7,6 +7,7 @@
 - Scanning the FASTA directory now also checks for empty sequences and characters outside ASCII `A-Z` and logs warnings when found.
 - Unexpected errors are now shown in a dialog and written to the log panel and the log file. Before, they only appeared in the console window.
 - Added the buttons "Open settings" and "Open log folder" below the log panel. The location of the settings file is now logged at each start.
+- Each project archive now contains the file `archive_summary.txt` with the source, the date, the app version, the number and size of the files, the skipped files and folders, and the notebooks without an HTML version.
 
 ### Changed
 - Renamed the project to `perutzms-overseer` (repository, package and executable). The window is now titled PerutzMS Overseer. Before you use the new executable, run `perutz-ms-overseer.exe self remove` on the old one.
@@ -27,6 +28,13 @@
 - The Project Archivist now refuses a destination where the archive would be written into the project itself, for example the project's parent folder.
 - "Archive Project" can now only be clicked when a project and a destination are selected, and the message at the end names the folder of the new archive.
 - The Project Archivist now names the cause when archiving fails.
+- An unfinished project archive can no longer be mistaken for a finished one. It is written into a folder with the ending `.incomplete`, which gets its final name only after the size of each copied file and the content of the zip file were checked. The folder stays there if archiving fails.
+- Archiving a project now stops and names the file or folder if something cannot be read. Before, folders that could not be read were left out without a message.
+- A damaged notebook no longer stops the archiving. The archive then contains the notebook without an HTML version, and a warning is logged.
+- Files with a date before 1980 no longer stop the archiving.
+- Archiving a project no longer writes temporary files into the project folder or the zip file to the system drive, and is faster for projects with many files.
+- A zip file in the project folder that is named like the project is no longer overwritten in the archive.
+- Links to other folders, whose content was never archived, are now listed as skipped and give a warning in the log panel.
 - Removed an unused signal that made PySide6 print a `RuntimeWarning` at startup.
 - Log a warning instead of failing when a scanned FASTA file cannot be parsed or is not UTF-8 encoded.
 - The project archive no longer leaves out files and folders whose names only resemble those of raw data or temporary files, for example `data/raw/sample_list.docx`, `data/raw/x.raw.tsv` or `data/processed/mq/p01_table.txt`. Files derived from raw files, such as `run.raw.gz`, are now archived too.
