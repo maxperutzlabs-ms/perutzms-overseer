@@ -1,4 +1,7 @@
+from collections.abc import Callable
+
 from PySide6.QtCore import Qt
+from PySide6.QtGui import QCloseEvent
 from PySide6.QtWidgets import (
     QHBoxLayout,
     QListWidget,
@@ -18,13 +21,29 @@ class AppContainerWidget(QStackedWidget):
 
 
 class OverseerView(QWidget):
+    """Main window.
+
+    Attributes:
+        confirm_close: Function that returns False if the window must stay open. It is
+            called when the user closes the window.
+    """
+
+    confirm_close: Callable[[], bool]
+
     def __init__(self):
         super().__init__()
+        self.confirm_close = lambda: True
         self._setup_ui()
 
     def show_error(self, message: str):
         """Show an error message dialog."""
         QMessageBox.critical(self, "Error", message)
+
+    def closeEvent(self, event: QCloseEvent) -> None:  # noqa: N802
+        if self.confirm_close():
+            super().closeEvent(event)
+        else:
+            event.ignore()
 
     def _setup_ui(self):
         # Set the size of the main window

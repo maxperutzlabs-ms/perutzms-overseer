@@ -31,7 +31,10 @@ _RENAME_PAUSE_SECONDS = 2.0
 
 
 class ArchiveCancelledError(Exception):
-    """Raised by `create_archive()` when the user cancels it."""
+    """Raised by a project scan or by `create_archive()` when the user cancels it."""
+
+    def __init__(self) -> None:
+        super().__init__("The archiving was cancelled.")
 
 
 @dataclass(frozen=True)
@@ -147,10 +150,17 @@ class ProjectArchivistModel:
             )
         return unused_folder
 
-    def scan_project(self) -> ArchivePlan:
+    def scan_project(
+        self, is_cancelled: Callable[[], bool] = lambda: False
+    ) -> ArchivePlan:
         """Determine what an archive of the project will contain, without writing.
 
+        Args:
+            is_cancelled: Function that returns True if the scan must stop. It is
+                called for each file and folder.
+
         Raises:
+            ArchiveCancelledError: If `is_cancelled` returned True.
             ValueError: If `determine_target_folder()` refuses the selected folders.
             OSError: If a folder is missing, or if a file or folder cannot be read.
         """
@@ -159,7 +169,7 @@ class ProjectArchivistModel:
         assert self.project_path is not None
 
         files, skipped_files, skipped_folders = _select_files_from_project(
-            self.project_path, self.exclusion_patterns_archive
+            self.project_path, self.exclusion_patterns_archive, is_cancelled
         )
         paths_to_zip = set(
             _select_files_for_zipping(
@@ -217,6 +227,8 @@ def create_archive(
                 f"The folder {existing_folder} exists already. Rename or delete it, and"
                 " archive the project again."
             )
+    if is_cancelled():
+        raise ArchiveCancelledError
     progress = _Progress(report_progress, is_cancelled)
 
     logger.info("Copying %d files to %s", len(plan.files_to_copy), folder)
@@ -327,7 +339,7 @@ class _Progress:
 
     def advance(self, amount: int) -> None:
         if self._is_cancelled():
-            raise ArchiveCancelledError("The archiving was cancelled.")
+            raise ArchiveCancelledError
         # A file can have grown since the scan
         self._done = min(self._done + amount, self._total)
         self._report(self._stage, self._done, self._total)
@@ -384,7 +396,9 @@ def _find_unused_file(path: pathlib.Path) -> pathlib.Path:
 
 
 def _select_files_from_project(
-    project_path: pathlib.Path, exclusion_patterns: list[str]
+    project_path: pathlib.Path,
+    exclusion_patterns: list[str],
+    is_cancelled: Callable[[], bool] = lambda: False,
 ) -> tuple[list[ProjectFile], list[ProjectFile], list[pathlib.Path]]:
     """Scan project files to determine which should be archived.
 
@@ -393,11 +407,13 @@ def _select_files_from_project(
         exclusion_patterns: List of regex patterns for files and folders to exclude from
             the archive. Note that the patterns are matched against the relative path of
             a file or folder within the project directory.
+        is_cancelled: Function that returns True if the scan must stop.
 
     Returns:
         The files that should be included, the skipped files and the skipped folders
 
     Raises:
+        ArchiveCancelledError: If `is_cancelled` returned True.
         OSError: If a file or folder cannot be read.
     """
     compiled_exclusion_patterns = [
@@ -405,6 +421,8 @@ def _select_files_from_project(
     ]
 
     def should_exclude(file_path: pathlib.Path) -> bool:
+        if is_cancelled():
+            raise ArchiveCancelledError
         path_str = file_path.relative_to(project_path).as_posix()
         return any(pattern.search(path_str) for pattern in compiled_exclusion_patterns)
 

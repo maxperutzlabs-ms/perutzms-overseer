@@ -4,7 +4,7 @@ import pathlib
 import sys
 from collections.abc import Callable
 
-from PySide6.QtCore import QSize, Qt
+from PySide6.QtCore import QSize, Qt, QThreadPool
 from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import QApplication, QWidget
 
@@ -148,6 +148,9 @@ def main():
 
     # Start the event loop.
     main_app.exec()
+
+    # A cancelled task needs a moment to stop, and still uses the log handler
+    QThreadPool.globalInstance().waitForDone()
 
 
 def _load_settings(parent: QWidget) -> dict[str, dict]:

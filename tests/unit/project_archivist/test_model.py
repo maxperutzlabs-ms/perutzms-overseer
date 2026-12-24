@@ -134,6 +134,11 @@ class TestScanProject:
         with pytest.raises(PermissionError, match="data"):
             model.scan_project()
 
+    def test_cancel_stops_the_scan(self, model: ProjectArchivistModel):
+        answers = iter([False, True])
+        with pytest.raises(ArchiveCancelledError):
+            model.scan_project(lambda: next(answers))
+
 
 @pytest.mark.unit
 class TestCreateArchive:

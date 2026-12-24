@@ -7,6 +7,7 @@ import pytest
 from PySide6.QtWidgets import QApplication, QPushButton
 
 from perutzms_overseer import config
+from perutzms_overseer.apps.project_archivist.presenter import ProjectArchivistPresenter
 from perutzms_overseer.overseer_app.presenter import OverseerPresenter
 
 
@@ -65,3 +66,18 @@ class TestOpenButtons:
         _click(presenter, button_text)
         assert len(shown_errors) == 1
         assert "not found" in shown_errors[0]
+
+
+@pytest.mark.unit
+class TestCloseWindow:
+    @pytest.mark.parametrize("answer", [True, False])
+    def test_app_can_keep_the_window_open(
+        self,
+        presenter: OverseerPresenter,
+        monkeypatch: pytest.MonkeyPatch,
+        answer: bool,
+    ):
+        app = ProjectArchivistPresenter()
+        monkeypatch.setattr(app, "confirm_close", lambda: answer)
+        presenter.register_app(app, "Project Archivist")
+        assert presenter.view.close() is answer

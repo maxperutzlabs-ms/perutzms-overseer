@@ -50,6 +50,7 @@ class OverseerPresenter:
         return self._app_registry[app_name]
 
     def _setup_view_connections(self):
+        self.view.confirm_close = self._confirm_close
         self.view.app_toolbar.currentItemChanged.connect(self._on_app_selected)
         self.view.log_panel.open_settings_requested.connect(self._open_settings)
         self.view.log_panel.open_log_folder_requested.connect(self._open_log_folder)
@@ -59,6 +60,9 @@ class OverseerPresenter:
     def _on_app_selected(self, item: QListWidgetItem):
         app_index = self._app_name_to_index[item.text()]
         self.view.app_container.setCurrentIndex(app_index)
+
+    def _confirm_close(self) -> bool:
+        return all(app.confirm_close() for app in self._app_registry.values())
 
     def _open_settings(self):
         """Open the settings file, and create it first if it is missing."""

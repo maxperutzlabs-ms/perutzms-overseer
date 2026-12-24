@@ -21,3 +21,10 @@ class AppPresenterInterface[ViewT: QWidget](ABC):
     @abstractmethod
     def update_project_path(self, path: pathlib.Path):
         pass
+
+    def confirm_close(self) -> bool:
+        """Return True if the main window may close.
+
+        An app with a running task asks the user, and cancels the task if they agree.
+        """
+        return True

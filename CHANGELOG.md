@@ -9,6 +9,7 @@
 - Added the buttons "Open settings" and "Open log folder" below the log panel. The location of the settings file is now logged at each start.
 - Each project archive now contains the file `archive_summary.txt` with the source, the date, the app version, the number and size of the files, the skipped files and folders, and the notebooks without an HTML version.
 - Before a project is archived, a dialog now shows the project, the folder of the new archive, the number and size of the files, and the skipped files and folders. Archiving starts only after a click on "Start archiving". Before, it also started when the message was closed.
+- Archiving now runs in the background, so the window stays usable. The Project Archivist shows the progress and has a "Cancel" button. A cancelled archive stays in its `.incomplete` folder. If the app is closed during archiving, it asks first.
 
 ### Changed
 - Renamed the project to `perutzms-overseer` (repository, package and executable). The window is now titled PerutzMS Overseer. Before you use the new executable, run `perutz-ms-overseer.exe self remove` on the old one.

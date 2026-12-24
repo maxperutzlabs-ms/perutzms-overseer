@@ -4,11 +4,19 @@ import _winapi
 import datetime
 import pathlib
 import sys
+import threading
+import time
 from collections.abc import Callable
 
 import pytest
 from PySide6.QtWidgets import QAbstractButton, QApplication, QMessageBox
 
+from perutzms_overseer.apps.project_archivist import presenter as presenter_module
+from perutzms_overseer.apps.project_archivist.model import (
+    ArchivePlan,
+    ProgressCallback,
+    create_archive,
+)
 from perutzms_overseer.apps.project_archivist.presenter import ProjectArchivistPresenter
 from perutzms_overseer.apps.project_archivist.view import ProjectArchivistView
 
@@ -29,6 +37,61 @@ def presenter_with_project(
     return presenter
 
 
+class PausedArchiving:
+    """Archiving in the background that waits until it is resumed or cancelled."""
+
+    def __init__(self) -> None:
+        self.started = threading.Event()
+        self.resumed = threading.Event()
+
+    def create_archive(
+        self,
+        plan: ArchivePlan,
+        report_progress: ProgressCallback,
+        is_cancelled: Callable[[], bool],
+    ) -> pathlib.Path:
+        def report_and_wait(stage: str, done: int, total: int) -> None:
+            report_progress(stage, done, total)
+            self.started.set()
+            deadline = time.monotonic() + 10
+            while not (self.resumed.is_set() or is_cancelled()):
+                assert time.monotonic() < deadline
+                time.sleep(0.01)
+
+        return create_archive(plan, report_and_wait, is_cancelled)
+
+
+@pytest.fixture
+def paused_archiving(
+    presenter_with_project: ProjectArchivistPresenter, monkeypatch: pytest.MonkeyPatch
+) -> PausedArchiving:
+    """Archiving of `P1` that has started and waits."""
+    paused = PausedArchiving()
+    view = presenter_with_project.view
+    monkeypatch.setattr(presenter_module, "create_archive", paused.create_archive)
+    monkeypatch.setattr(view, "confirm_archiving", lambda text, details: True)
+    view.create_archive_requested.emit()
+    _process_events_until(paused.started.is_set)
+    return paused
+
+
+def _process_events_until(condition: Callable[[], bool]) -> None:
+    deadline = time.monotonic() + 10
+    while not condition():
+        assert time.monotonic() < deadline
+        QApplication.processEvents()
+        time.sleep(0.01)
+
+
+def _wait_until_finished(presenter: ProjectArchivistPresenter) -> None:
+    _process_events_until(presenter.view.progress_bar.isHidden)
+
+
+def _archive(presenter: ProjectArchivistPresenter) -> None:
+    presenter.view.create_archive_requested.emit()
+    _wait_until_finished(presenter)
+
+
 def _find_button(box: QMessageBox, text: str) -> QAbstractButton:
     return next(button for button in box.buttons() if button.text() == text)
 
@@ -41,7 +104,7 @@ class TestProjectArchivistPresenter:
         tmp_path: pathlib.Path,
         monkeypatch: pytest.MonkeyPatch,
     ):
-        def fail() -> None:
+        def fail(is_cancelled: Callable[[], bool]) -> None:
             raise PermissionError("table.tsv is locked")
 
         presenter = ProjectArchivistPresenter()
@@ -55,7 +118,7 @@ class TestProjectArchivistPresenter:
             sys, "excepthook", lambda *error: uncaught_errors.append(error)
         )
 
-        presenter.view.create_archive_requested.emit()
+        _archive(presenter)
 
         assert len(shown_errors) == 1
         assert "table.tsv is locked" in shown_errors[0]
@@ -89,7 +152,7 @@ class TestProjectArchivistPresenter:
         shown_errors: list[str] = []
         monkeypatch.setattr(presenter.view, "show_info", shown_infos.append)
         monkeypatch.setattr(presenter.view, "show_error", shown_errors.append)
-        presenter.view.create_archive_requested.emit()
+        _archive(presenter)
         assert len(shown_errors) == 1
         assert shown_infos == []
 
@@ -112,7 +175,7 @@ class TestProjectArchivistPresenter:
 
         monkeypatch.setattr(presenter.view, "confirm_archiving", confirm)
         monkeypatch.setattr(presenter.view, "show_info", shown.append)
-        presenter.view.create_archive_requested.emit()
+        _archive(presenter)
 
         assert str(destination / "P1.incomplete") in texts[0]
         assert [path.name for path in destination.iterdir()] == ["P1"]
@@ -138,7 +201,7 @@ class TestProjectArchivistPresenter:
             return False
 
         monkeypatch.setattr(presenter.view, "confirm_archiving", cancel)
-        presenter.view.create_archive_requested.emit()
+        _archive(presenter)
 
         assert sorted(tmp_path.rglob("*")) == before
         [(text, details)] = requests
@@ -168,7 +231,7 @@ class TestProjectArchivistPresenter:
             "confirm_archiving",
             lambda text, details: texts.append(text),
         )
-        presenter.view.create_archive_requested.emit()
+        _archive(presenter)
         assert "WARNING" in texts[0]
 
     def test_link_named_like_the_incomplete_folder_is_refused_and_kept(
@@ -187,7 +250,7 @@ class TestProjectArchivistPresenter:
             presenter.view, "confirm_archiving", lambda text, details: True
         )
         monkeypatch.setattr(presenter.view, "show_error", shown_errors.append)
-        presenter.view.create_archive_requested.emit()
+        _archive(presenter)
         assert len(shown_errors) == 1
         assert link.is_junction()
         assert (tmp_path / "other" / "archive_summary.txt").exists()
@@ -208,9 +271,125 @@ class TestProjectArchivistPresenter:
 
         monkeypatch.setattr(presenter.view, "confirm_archiving", confirm)
         monkeypatch.setattr(presenter.view, "show_error", shown_errors.append)
-        presenter.view.create_archive_requested.emit()
+        _archive(presenter)
         assert len(shown_errors) == 1
         assert new_folder.exists()
+
+    def test_cancel_leaves_only_the_incomplete_folder(
+        self,
+        presenter_with_project: ProjectArchivistPresenter,
+        paused_archiving: PausedArchiving,
+        tmp_path: pathlib.Path,
+    ):
+        view = presenter_with_project.view
+        assert not view.create_archive_button.isEnabled()
+        view.cancel_button.click()
+        _wait_until_finished(presenter_with_project)
+        assert [path.name for path in (tmp_path / "archive").iterdir()] == [
+            "P1.incomplete"
+        ]
+        assert "P1.incomplete" in view.status_label.text()
+        assert view.create_archive_button.isEnabled()
+
+    def test_project_loaded_during_archiving_does_not_change_the_archive(
+        self,
+        presenter_with_project: ProjectArchivistPresenter,
+        paused_archiving: PausedArchiving,
+        tmp_path: pathlib.Path,
+        monkeypatch: pytest.MonkeyPatch,
+    ):
+        view = presenter_with_project.view
+        monkeypatch.setattr(view, "show_info", lambda message: None)
+        (tmp_path / "P2").mkdir()
+        presenter_with_project.update_project_path(tmp_path / "P2")
+        view.destination_select_widget.set_path(tmp_path)
+        assert not view.create_archive_button.isEnabled()
+        paused_archiving.resumed.set()
+        _wait_until_finished(presenter_with_project)
+        assert (tmp_path / "archive" / "P1" / "notes.txt").exists()
+        assert view.create_archive_button.isEnabled()
+
+    @pytest.mark.parametrize(
+        ("answer", "archive_name"), [(True, "P1.incomplete"), (False, "P1")]
+    )
+    def test_closing_the_app_cancels_only_if_the_user_agrees(
+        self,
+        presenter_with_project: ProjectArchivistPresenter,
+        paused_archiving: PausedArchiving,
+        tmp_path: pathlib.Path,
+        monkeypatch: pytest.MonkeyPatch,
+        answer: bool,
+        archive_name: str,
+    ):
+        view = presenter_with_project.view
+        monkeypatch.setattr(view, "show_info", lambda message: None)
+        monkeypatch.setattr(view, "confirm_close", lambda text: answer)
+        assert presenter_with_project.confirm_close() is answer
+        paused_archiving.resumed.set()
+        _wait_until_finished(presenter_with_project)
+        assert [path.name for path in (tmp_path / "archive").iterdir()] == [
+            archive_name
+        ]
+
+    def test_closing_after_cancel_does_not_ask_again(
+        self,
+        presenter_with_project: ProjectArchivistPresenter,
+        paused_archiving: PausedArchiving,
+        monkeypatch: pytest.MonkeyPatch,
+    ):
+        view = presenter_with_project.view
+        monkeypatch.setattr(view, "confirm_close", lambda text: False)
+        view.cancel_button.click()
+        assert presenter_with_project.confirm_close()
+        _wait_until_finished(presenter_with_project)
+        assert presenter_with_project.confirm_close()
+
+    @pytest.mark.parametrize(
+        "cancel",
+        [
+            lambda presenter: presenter.view.cancel_button.click(),
+            lambda presenter: presenter.confirm_close(),
+        ],
+        ids=["button", "close"],
+    )
+    def test_scan_is_cancelled_without_any_question(
+        self,
+        presenter_with_project: ProjectArchivistPresenter,
+        tmp_path: pathlib.Path,
+        monkeypatch: pytest.MonkeyPatch,
+        cancel: Callable[[ProjectArchivistPresenter], object],
+    ):
+        questions: list[str] = []
+        view = presenter_with_project.view
+        monkeypatch.setattr(
+            view, "confirm_archiving", lambda text, details: questions.append(text)
+        )
+        monkeypatch.setattr(view, "confirm_close", questions.append)
+        view.create_archive_requested.emit()
+        cancel(presenter_with_project)
+        _wait_until_finished(presenter_with_project)
+        assert questions == []
+        assert list((tmp_path / "archive").iterdir()) == []
+        assert "cancelled" in view.status_label.text()
+
+    def test_cancel_before_the_start_keeps_the_old_incomplete_folder(
+        self,
+        presenter_with_project: ProjectArchivistPresenter,
+        tmp_path: pathlib.Path,
+        monkeypatch: pytest.MonkeyPatch,
+    ):
+        old_file = tmp_path / "archive" / "P1.incomplete" / "old.txt"
+        old_file.parent.mkdir()
+        old_file.touch()
+        view = presenter_with_project.view
+
+        def confirm_and_cancel(text: str, details: str) -> bool:
+            view.cancel_requested.emit()
+            return True
+
+        monkeypatch.setattr(view, "confirm_archiving", confirm_and_cancel)
+        _archive(presenter_with_project)
+        assert old_file.exists()
 
 
 @pytest.mark.unit
