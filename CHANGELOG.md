@@ -9,6 +9,7 @@
 ### Changed
 - Renamed the project to `perutzms-overseer` (repository, package and executable). The window is now titled PerutzMS Overseer. Before you use the new executable, run `perutz-ms-overseer.exe self remove` on the old one.
 - Require `profasta>=0.2.0`.
+- The app now installs only the part of PySide6 that it needs (`pyside6-essentials`), so the first start downloads less and the installation takes up less disk space.
 - The app now runs on Python 3.15, with updated dependencies (PySide6 6.12, pandas 3, qt-material 2.17).
 - On its first start, the executable now installs the app and its dependencies with uv instead of pip.
 - Release tags now start with a `v`, for example `v0.3.0`. The tags of earlier releases were renamed.
