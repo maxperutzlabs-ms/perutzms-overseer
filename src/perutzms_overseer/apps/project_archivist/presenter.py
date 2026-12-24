@@ -65,8 +65,7 @@ class ProjectArchivistPresenter(AppPresenterInterface[ProjectArchivistView]):
             self.model.archive_project()
         except Exception as e:
             logger.error("An error occurred while archiving the project", exc_info=True)
-            self.view.show_error("An error occurred while archiving the project.")
-            raise e
+            self.view.show_error(f"An error occurred while archiving the project:\n{e}")
         else:
             logger.info("Project successfully archived at: %s", self.model.archive_path)
             self.view.show_info(

@@ -20,6 +20,7 @@ from perutzms_overseer.apps.project_archivist.presenter import (
 from perutzms_overseer.apps.project_manager.presenter import ProjectManagerPresenter
 from perutzms_overseer.apps.rawfile_analyzer.presenter import RawfileAnalyzerPresenter
 from perutzms_overseer.config import load_user_config, setup_file_logging
+from perutzms_overseer.gui.error_reporting import install_excepthook
 from perutzms_overseer.overseer_app.presenter import OverseerPresenter
 from perutzms_overseer.resources import icons
 from perutzms_overseer.widgets.log_handler import QtLogHandler
@@ -113,6 +114,9 @@ def main():
     qt_handler.setLevel(logging.INFO)
     qt_handler.signals.record_received.connect(main_window.view.log_panel.append_record)
     logging.getLogger().addHandler(qt_handler)
+
+    # Report errors from here on, including those raised while loading the settings
+    install_excepthook(main_window.view)
 
     LOGGER.info(f"PerutzMS Overseer v{APP_VERSION} launched.")
 

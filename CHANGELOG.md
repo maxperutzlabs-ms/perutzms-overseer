@@ -5,6 +5,7 @@
 ### Added
 - The project is now licensed under the Apache License 2.0.
 - Scanning the FASTA directory now also checks for empty sequences and characters outside ASCII `A-Z` and logs warnings when found.
+- Unexpected errors are now shown in a dialog and written to the log panel and the log file. Before, they only appeared in the console window.
 
 ### Changed
 - Renamed the project to `perutzms-overseer` (repository, package and executable). The window is now titled PerutzMS Overseer. Before you use the new executable, run `perutz-ms-overseer.exe self remove` on the old one.
@@ -15,6 +16,7 @@
 - Release tags now start with a `v`, for example `v0.3.0`. The tags of earlier releases were renamed.
 
 ### Fixed
+- The Project Archivist now names the cause when archiving fails.
 - Removed an unused signal that made PySide6 print a `RuntimeWarning` at startup.
 - Log a warning instead of failing when a scanned FASTA file cannot be parsed or is not UTF-8 encoded.
 - The project archive now excludes `.htrms` files in `data/raw`, so converted Spectronaut files are no longer copied or zipped.
