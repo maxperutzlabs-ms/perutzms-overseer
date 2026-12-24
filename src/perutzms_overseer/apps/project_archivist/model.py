@@ -163,10 +163,7 @@ def _select_files_for_zipping(
         return any(pattern.search(path_str) for pattern in compiled_exclusion_patterns)
 
     def should_include(file_path: pathlib.Path) -> bool:
-        for folder in inclusion_folders:
-            if file_path.as_posix().startswith(folder):
-                return True
-        return False
+        return any(file_path.is_relative_to(folder) for folder in inclusion_folders)
 
     selected_files = []
     for file_path in file_paths:

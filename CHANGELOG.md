@@ -22,6 +22,9 @@
 - The Project Archivist now names the cause when archiving fails.
 - Removed an unused signal that made PySide6 print a `RuntimeWarning` at startup.
 - Log a warning instead of failing when a scanned FASTA file cannot be parsed or is not UTF-8 encoded.
+- The project archive no longer leaves out files and folders whose names only resemble those of raw data or temporary files, for example `data/raw/sample_list.docx`, `data/raw/x.raw.tsv` or `data/processed/mq/p01_table.txt`. Files derived from raw files, such as `run.raw.gz`, are now archived too.
+- The project archive now excludes zipped Bruker files (`.d.zip`) in `data/raw` and automatic notebook backups (`.ipynb_checkpoints`).
+- Files next to the `data` folder whose names start with `data`, for example `database.xlsx`, are now copied to the archive instead of being added to the zip.
 - The project archive now excludes `.htrms` files in `data/raw`, so converted Spectronaut files are no longer copied or zipped.
 - The default contaminants FASTA now comes from the `2026_01` release tag of `perutz-ms-contaminants`. The previous default URL on `main` no longer exists.
 

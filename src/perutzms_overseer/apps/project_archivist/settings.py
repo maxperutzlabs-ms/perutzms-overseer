@@ -6,23 +6,22 @@ logger = logging.getLogger(__name__)
 
 @dataclass
 class ProjectArchivistSettings:
+    # The exclusion patterns are searched in the path relative to the project folder,
+    # for files and folders. Without "^" and "$" they also match longer names, and the
+    # archive then lacks unrelated files.
     exclusion_patterns_archive: list[str] = field(
         default_factory=lambda: [
-            ".venv",
-            "src/.mypy_cache",
-            "src/__pycache__",
-            r"data/processed/.*/(p0|n0)",
-            r"data/fasta/.*\.pepindex",
-            r"data/fasta/.*\.fasta.fas",
-            r"(?i)data/raw/.*\.d",
-            r"(?i)data/raw/.*\.raw",
-            r"(?i)data/raw/.*\.mgf",
-            r"(?i)data/raw/.*\.mzml",
-            r"(?i)data/raw/.*\.mzBIN",
-            r"(?i)data/raw/.*\.htrms",
+            r"(^|/)\.venv$",
+            r"(^|/)\.ipynb_checkpoints$",
+            r"^src/\.mypy_cache$",
+            r"^src/__pycache__$",
+            r"^data/processed/(.*/)?(p0|n0)$",
+            r"^data/fasta/.*\.pepindex$",
+            r"^data/fasta/.*\.fasta\.fas$",
+            r"(?i)^data/raw/.*\.(d|d\.zip|raw|mgf|mzml|mzbin|htrms)$",
         ]
     )
-    exclusion_patterns_zip: list[str] = field(default_factory=lambda: [r".*\.sne"])
+    exclusion_patterns_zip: list[str] = field(default_factory=lambda: [r"\.sne$"])
     inclusion_folders_zip: list[str] = field(default_factory=lambda: ["data"])
     archive_repository: str | None = None
 
