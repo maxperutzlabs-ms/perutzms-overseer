@@ -24,7 +24,7 @@ class FastaManagerPresenter(AppPresenterInterface[FastaManagerView]):
 
     def apply_settings(self, settings: dict) -> None:
         self.model.apply_settings(settings)
-        self._update_regex(self.model.settings.regex_pattern)
+        self.view.set_regex(self.model.regex_pattern)
         if self.model.settings.repository_path is not None:
             self._update_repository_path(
                 pathlib.Path(self.model.settings.repository_path)
@@ -56,7 +56,7 @@ class FastaManagerPresenter(AppPresenterInterface[FastaManagerView]):
         self.view.combine_fasta_fragpipe.connect(self._create_combined_fasta_with_decoy)
 
     def _setup_view_attributes(self):
-        self._update_regex(self.model.regex_pattern)
+        self.view.set_regex(self.model.regex_pattern)
 
     def _update_destination(self, path: pathlib.Path):
         if not path.exists():

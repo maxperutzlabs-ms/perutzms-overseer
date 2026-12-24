@@ -6,7 +6,7 @@ from collections.abc import Callable
 
 from PySide6.QtCore import QSize, Qt
 from PySide6.QtGui import QIcon
-from PySide6.QtWidgets import QApplication
+from PySide6.QtWidgets import QApplication, QWidget
 
 import qt_material  # isort:skip
 
@@ -19,8 +19,15 @@ from perutzms_overseer.apps.project_archivist.presenter import (
 )
 from perutzms_overseer.apps.project_manager.presenter import ProjectManagerPresenter
 from perutzms_overseer.apps.rawfile_analyzer.presenter import RawfileAnalyzerPresenter
-from perutzms_overseer.config import load_user_config, setup_file_logging
-from perutzms_overseer.gui.error_reporting import install_excepthook
+from perutzms_overseer.config import (
+    UserConfigError,
+    load_user_config,
+    setup_file_logging,
+)
+from perutzms_overseer.gui.error_reporting import (
+    install_excepthook,
+    show_startup_warning,
+)
 from perutzms_overseer.overseer_app.presenter import OverseerPresenter
 from perutzms_overseer.resources import icons
 from perutzms_overseer.widgets.log_handler import QtLogHandler
@@ -121,7 +128,7 @@ def main():
     LOGGER.info(f"PerutzMS Overseer v{APP_VERSION} launched.")
 
     # Load user config (creates appdata dir and default config on first run)
-    user_config = load_user_config()
+    user_config = _load_settings(main_window.view)
 
     # Register and setup the project manager and the apps
     registered_apps: dict[str, AppPresenterInterface] = {}
@@ -139,6 +146,24 @@ def main():
 
     # Start the event loop.
     main_app.exec()
+
+
+def _load_settings(parent: QWidget) -> dict[str, dict]:
+    """Load the user's settings, or warn and use the defaults if the file is faulty."""
+    try:
+        return load_user_config()
+    except UserConfigError as error:
+        LOGGER.warning("%s. The default settings are used.", error)
+        show_startup_warning(
+            parent,
+            "Settings not loaded",
+            f"{error}.\n\n"
+            "The app now starts with the default settings. Your settings file was not"
+            " changed. Solve the problem and restart the app to use your settings.\n\n"
+            "If the file contains network paths, write them in single quotes, for"
+            r" example '\\server\share\folder'.",
+        )
+        return {}
 
 
 def _create_project_path_updater(

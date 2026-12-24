@@ -3,14 +3,19 @@ from __future__ import annotations
 import pathlib
 
 import pytest
-from PySide6.QtWidgets import QApplication, QWidget
+from PySide6.QtWidgets import QApplication, QMessageBox, QWidget
 
+from perutzms_overseer import config
 from perutzms_overseer.apps.fasta_manager.presenter import FastaManagerPresenter
 from perutzms_overseer.apps.notebook_manager.presenter import NotebookManagerPresenter
 from perutzms_overseer.apps.project_archivist.presenter import ProjectArchivistPresenter
 from perutzms_overseer.apps.project_manager.presenter import ProjectManagerPresenter
 from perutzms_overseer.apps.rawfile_analyzer.presenter import RawfileAnalyzerPresenter
-from perutzms_overseer.gui.app import APP_LIST, _create_project_path_updater
+from perutzms_overseer.gui.app import (
+    APP_LIST,
+    _create_project_path_updater,
+    _load_settings,
+)
 
 
 class LoadedApps:
@@ -72,6 +77,27 @@ class TestAppList:
         presenter = app_class()
         presenter.apply_settings({})
         assert isinstance(presenter.view, QWidget)
+
+
+@pytest.mark.unit
+class TestLoadSettings:
+    def test_faulty_file_gives_defaults_and_waits_for_the_user(
+        self,
+        qapp: QApplication,
+        tmp_path: pathlib.Path,
+        monkeypatch: pytest.MonkeyPatch,
+    ):
+        config_path = tmp_path / "config.yaml"
+        config_path.write_text("fasta_manager: [", encoding="utf-8")
+        shown_texts: list[str] = []
+        monkeypatch.setattr(config, "get_config_path", lambda: config_path)
+        monkeypatch.setattr(
+            QMessageBox, "exec", lambda box: shown_texts.append(box.text())
+        )
+
+        assert _load_settings(QWidget()) == {}
+        assert len(shown_texts) == 1
+        assert str(config_path) in shown_texts[0]
 
 
 @pytest.mark.unit

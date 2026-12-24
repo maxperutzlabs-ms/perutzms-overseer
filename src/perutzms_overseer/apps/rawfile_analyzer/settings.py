@@ -1,6 +1,8 @@
 import logging
 from dataclasses import dataclass
 
+from perutzms_overseer.domain.regex import find_regex_error
+
 logger = logging.getLogger(__name__)
 
 
@@ -29,6 +31,17 @@ class RawfileAnalyzerSettings:
                         "RawfileAnalyzerSettings: %r expected str, got %s - ignoring.",
                         key,
                         type(value).__name__,
+                    )
+                    continue
+                if key == "regex_percentage_pattern" and (
+                    error := find_regex_error(value)
+                ):
+                    logger.warning(
+                        "RawfileAnalyzerSettings: %r is not a valid regular expression:"
+                        " %r (%s) - ignoring.",
+                        key,
+                        value,
+                        error,
                     )
                     continue
                 setattr(self, key, value)

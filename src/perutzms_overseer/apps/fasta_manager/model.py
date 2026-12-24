@@ -32,8 +32,8 @@ class FastaManagerModel:
         self.regex_pattern = self.settings.regex_pattern
 
     def apply_settings(self, data: dict) -> None:
-        # The presenter applies the regex pattern, because it reports an invalid one
         self.settings.update_from_dict(data)
+        self.regex_pattern = self.settings.regex_pattern
         self.root_directory_fasta_subdir = self.settings.fasta_subdirectory
         self.contaminants_url = self.settings.contaminants_github_url
 

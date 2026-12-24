@@ -88,18 +88,27 @@ class TestFastaManagerPresenter:
         presenter.update_project_path(project)
         assert presenter.view.get_selected_files() == ["a.fasta"]
 
-    @pytest.mark.parametrize("from_settings", [True, False])
-    def test_invalid_regex_is_reported_and_the_last_valid_one_stays(
+    @pytest.mark.parametrize(
+        ("pattern", "expected"),
+        [(r".*\.fas$", r".*\.fas$"), ("*.fasta", DEFAULT_REGEX)],
+    )
+    def test_regex_from_the_settings_is_used_only_if_valid_and_opens_no_dialog(
         self,
         presenter: FastaManagerPresenter,
         shown_errors: list[str],
-        from_settings: bool,
+        pattern: str,
+        expected: str,
     ):
-        if from_settings:
-            presenter.apply_settings({"regex_pattern": "*.fasta"})
-        else:
-            presenter.view.regex_edit.setText("*.fasta")
-            presenter.view.regex_edit.editingFinished.emit()
+        presenter.apply_settings({"regex_pattern": pattern})
+        assert presenter.model.regex_pattern == expected
+        assert presenter.view.regex_edit.text() == expected
+        assert shown_errors == []
+
+    def test_invalid_regex_is_reported_and_the_last_valid_one_stays(
+        self, presenter: FastaManagerPresenter, shown_errors: list[str]
+    ):
+        presenter.view.regex_edit.setText("*.fasta")
+        presenter.view.regex_edit.editingFinished.emit()
 
         assert len(shown_errors) == 1
         assert "*.fasta" in shown_errors[0]

@@ -1,6 +1,8 @@
 import logging
 from dataclasses import dataclass, field
 
+from perutzms_overseer.domain.regex import find_regex_error
+
 logger = logging.getLogger(__name__)
 
 
@@ -37,6 +39,7 @@ class ProjectArchivistSettings:
             "exclusion_patterns_zip",
             "inclusion_folders_zip",
         }
+        _regex_list_fields = {"exclusion_patterns_archive", "exclusion_patterns_zip"}
         _optional_str_fields = {"archive_repository"}
         for key, value in data.items():
             if key in _list_str_fields:
@@ -48,6 +51,14 @@ class ProjectArchivistSettings:
                         " - ignoring.",
                         key,
                         type(value).__name__,
+                    )
+                    continue
+                if key in _regex_list_fields and (error := _find_invalid_regex(value)):
+                    logger.warning(
+                        "ProjectArchivistSettings: %r contains an invalid regular"
+                        " expression: %s - ignoring the whole list.",
+                        key,
+                        error,
                     )
                     continue
                 setattr(self, key, value)
@@ -65,3 +76,11 @@ class ProjectArchivistSettings:
                 logger.warning(
                     "ProjectArchivistSettings: unknown key %r - ignoring.", key
                 )
+
+
+def _find_invalid_regex(patterns: list[str]) -> str | None:
+    """Return the first invalid pattern with its error, or None if all are valid."""
+    for pattern in patterns:
+        if error := find_regex_error(pattern):
+            return f"{pattern!r} ({error})"
+    return None
