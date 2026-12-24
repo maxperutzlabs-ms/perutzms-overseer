@@ -3,10 +3,16 @@ from __future__ import annotations
 import logging
 import pathlib
 
+import platformdirs
 import pytest
+import yaml
 
 from perutzms_overseer import config
-from perutzms_overseer.config import UserConfigError, load_user_config
+from perutzms_overseer.config import (
+    UserConfigError,
+    get_config_path,
+    load_user_config,
+)
 
 
 @pytest.fixture
@@ -19,7 +25,40 @@ def config_path(
 
 
 @pytest.mark.unit
+class TestGetConfigPath:
+    @pytest.mark.parametrize("version", ["0.4.0.dev1", "0.4.0"])
+    def test_folder_is_named_after_the_minor_version(
+        self, tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch, version: str
+    ):
+        monkeypatch.setattr(platformdirs, "user_config_path", lambda *args: tmp_path)
+        monkeypatch.setattr(config, "__version__", version)
+        assert get_config_path() == tmp_path / "0.4" / "config.yaml"
+
+
+@pytest.mark.unit
 class TestLoadUserConfig:
+    def test_first_start_writes_the_defaults_with_an_example_of_a_network_path(
+        self, config_path: pathlib.Path
+    ):
+        config_path.parent.rmdir()
+        settings = load_user_config()
+        assert settings == config._create_default_config()
+
+        comments = [
+            line.removeprefix("#").strip()
+            for line in config_path.read_text(encoding="utf-8").splitlines()
+            if line.startswith("#")
+        ]
+        example = yaml.safe_load(comments[-1])
+        assert example == {"archive_repository": r"\\server\share\folder"}
+
+    def test_existing_file_is_used_and_not_changed(self, config_path: pathlib.Path):
+        content = "project_archivist:\n  archive_repository: 'D:\\archive'\n"
+        config_path.write_text(content, encoding="utf-8")
+        settings = load_user_config()
+        assert settings == {"project_archivist": {"archive_repository": r"D:\archive"}}
+        assert config_path.read_text(encoding="utf-8") == content
+
     @pytest.mark.parametrize(
         ("content", "expected_line"),
         [

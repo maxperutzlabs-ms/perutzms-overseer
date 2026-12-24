@@ -10,6 +10,7 @@
 ### Changed
 - Renamed the project to `perutzms-overseer` (repository, package and executable). The window is now titled PerutzMS Overseer. Before you use the new executable, run `perutz-ms-overseer.exe self remove` on the old one.
 - Require `profasta>=0.2.0`.
+- Each minor version of the app now has its own settings file, for example `%LOCALAPPDATA%\perutzms\perutzms-overseer\0.4\config.yaml`, and creates it with the current defaults on its first start. This way, corrected defaults also reach existing users. Settings of earlier versions are not transferred: copy your own values, such as folder paths, from the old `config.yaml` in `%LOCALAPPDATA%\perutzms\perutzms-overseer`, but not the whole file, because it contains the old defaults.
 - The app now installs only the part of PySide6 that it needs (`pyside6-essentials`), so the first start downloads less and the installation takes up less disk space.
 - The app now runs on Python 3.15, with updated dependencies (PySide6 6.12, pandas 3, qt-material 2.17).
 - On its first start, the executable now installs the app and its dependencies with uv instead of pip.

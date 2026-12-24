@@ -6,6 +6,8 @@ import pathlib
 import platformdirs
 import yaml
 
+from perutzms_overseer import __version__
+
 APPNAME = "perutzms-overseer"
 APPAUTHOR = "perutzms"
 logger = logging.getLogger(__name__)
@@ -16,6 +18,11 @@ _FILE_LOG_FORMATTER = logging.Formatter(
     "%(asctime)s  %(levelname)-8s  %(name)s - %(message)s",
     datefmt="%Y-%m-%d %H:%M:%S",
 )
+_CONFIG_HEADER = r"""# Settings of PerutzMS Overseer. Changes need a restart of the app.
+# Write network paths in single quotes, for example:
+#   archive_repository: '\\server\share\folder'
+
+"""
 
 
 class UserConfigError(Exception):
@@ -23,7 +30,10 @@ class UserConfigError(Exception):
 
 
 def get_config_path() -> pathlib.Path:
-    return platformdirs.user_config_path(APPNAME, APPAUTHOR) / "config.yaml"
+    """Return the path of the settings file. Each minor version has its own file."""
+    major, minor = __version__.split(".")[:2]
+    config_folder = platformdirs.user_config_path(APPNAME, APPAUTHOR)
+    return config_folder / f"{major}.{minor}" / "config.yaml"
 
 
 def get_log_path() -> pathlib.Path:
@@ -121,6 +131,7 @@ def _select_valid_sections(content: dict) -> dict[str, dict]:
 
 def _write_default_config(path: pathlib.Path) -> None:
     with path.open("w", encoding="utf-8") as f:
+        f.write(_CONFIG_HEADER)
         yaml.dump(
             _create_default_config(),
             f,
