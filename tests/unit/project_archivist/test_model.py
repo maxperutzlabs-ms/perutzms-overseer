@@ -4,6 +4,7 @@ import _winapi
 import datetime
 import os
 import pathlib
+import stat
 import zipfile
 from collections.abc import Callable
 
@@ -17,6 +18,8 @@ from perutzms_overseer.apps.project_archivist.model import (
     _select_files_for_zipping,
     _select_files_from_project,
     create_archive,
+    delete_incomplete_folder,
+    is_incomplete_folder_finished,
 )
 from perutzms_overseer.apps.project_archivist.settings import ProjectArchivistSettings
 
@@ -321,8 +324,16 @@ class TestCreateArchive:
             ("projects/P1", "projects/P1/data"),
             ("projects/P1", "projects/other/../P1/data"),
             ("projects/P1/data/P1", "projects"),
+            ("projects/P1.incomplete/P1", "projects"),
         ],
-        ids=["target-is-project", "in-project", "deeper", "unresolved", "contains"],
+        ids=[
+            "target-is-project",
+            "in-project",
+            "deeper",
+            "unresolved",
+            "contains",
+            "incomplete-contains",
+        ],
     )
     def test_overlap_with_the_project_is_refused_and_nothing_is_written(
         self,
@@ -333,6 +344,9 @@ class TestCreateArchive:
     ):
         (tmp_path / "projects" / "other").mkdir()
         (tmp_path / "projects" / "P1" / "data" / "P1").mkdir()
+        if project == "projects/P1.incomplete/P1":
+            (tmp_path / "projects" / "P1").rename(tmp_path / "projects" / "P2")
+            (tmp_path / project).mkdir(parents=True)
         model.project_path = tmp_path / project
         model.archive_path = tmp_path / destination
         before = sorted(tmp_path.rglob("*"))
@@ -355,6 +369,51 @@ class TestCreateArchive:
         model.project_path = pathlib.Path(model.project_path.anchor)
         with pytest.raises(ValueError):
             model.determine_target_folder()
+
+
+@pytest.mark.unit
+class TestIsIncompleteFolderFinished:
+    @pytest.mark.parametrize("is_restored_project", [False, True])
+    @pytest.mark.parametrize(
+        ("failing_stage", "expected"),
+        [("_check_zip", False), ("_rename_finished_archive", True)],
+    )
+    def test_only_a_missing_rename_counts_as_finished(
+        self,
+        model: ProjectArchivistModel,
+        project: pathlib.Path,
+        monkeypatch: pytest.MonkeyPatch,
+        failing_stage: str,
+        expected: bool,
+        is_restored_project: bool,
+    ):
+        def fail(*args: object) -> None:
+            raise OSError("failed")
+
+        if is_restored_project:
+            (project / "archive_summary.txt").write_text("old")
+        monkeypatch.setattr(model_module, failing_stage, fail)
+        plan = model.scan_project()
+        with pytest.raises(OSError, match="failed"):
+            create_archive(plan)
+        assert is_incomplete_folder_finished(plan) == expected
+
+
+@pytest.mark.unit
+class TestDeleteIncompleteFolder:
+    def test_read_only_files_are_deleted_and_other_folders_are_kept(
+        self, model: ProjectArchivistModel, destination: pathlib.Path
+    ):
+        plan = model.scan_project()
+        for name in ("P1.incomplete", "P1_2026-01-01.incomplete"):
+            (destination / name / "data").mkdir(parents=True)
+            for file_name in ("data/table.tsv", "archive_summary.txt"):
+                (destination / name / file_name).write_text("old")
+                (destination / name / file_name).chmod(stat.S_IREAD)
+        delete_incomplete_folder(plan)
+        assert [path.name for path in destination.iterdir()] == [
+            "P1_2026-01-01.incomplete"
+        ]
 
 
 @pytest.mark.unit

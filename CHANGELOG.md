@@ -8,6 +8,7 @@
 - Unexpected errors are now shown in a dialog and written to the log panel and the log file. Before, they only appeared in the console window.
 - Added the buttons "Open settings" and "Open log folder" below the log panel. The location of the settings file is now logged at each start.
 - Each project archive now contains the file `archive_summary.txt` with the source, the date, the app version, the number and size of the files, the skipped files and folders, and the notebooks without an HTML version.
+- Before a project is archived, a dialog now shows the project, the folder of the new archive, the number and size of the files, and the skipped files and folders. Archiving starts only after a click on "Start archiving". Before, it also started when the message was closed.
 
 ### Changed
 - Renamed the project to `perutzms-overseer` (repository, package and executable). The window is now titled PerutzMS Overseer. Before you use the new executable, run `perutz-ms-overseer.exe self remove` on the old one.
@@ -28,7 +29,7 @@
 - The Project Archivist now refuses a destination where the archive would be written into the project itself, for example the project's parent folder.
 - "Archive Project" can now only be clicked when a project and a destination are selected, and the message at the end names the folder of the new archive.
 - The Project Archivist now names the cause when archiving fails.
-- An unfinished project archive can no longer be mistaken for a finished one. It is written into a folder with the ending `.incomplete`, which gets its final name only after the size of each copied file and the content of the zip file were checked. The folder stays there if archiving fails.
+- An unfinished project archive can no longer be mistaken for a finished one. It is written into a folder with the ending `.incomplete`, which gets its final name only after the size of each copied file and the content of the zip file were checked. The folder stays there if archiving fails, and is deleted when the same archive is started again and the user confirms it.
 - Archiving a project now stops and names the file or folder if something cannot be read. Before, folders that could not be read were left out without a message.
 - A damaged notebook no longer stops the archiving. The archive then contains the notebook without an HTML version, and a warning is logged.
 - Files with a date before 1980 no longer stop the archiving.

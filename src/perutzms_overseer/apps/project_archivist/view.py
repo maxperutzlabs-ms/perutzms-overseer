@@ -1,6 +1,6 @@
 import pathlib
 
-from PySide6.QtCore import Signal
+from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
     QGridLayout,
     QHBoxLayout,
@@ -45,6 +45,26 @@ class ProjectArchivistView(QWidget):
     def show_info(self, message: str):
         """Show an information message dialog."""
         QMessageBox.information(self, "Info", message, QMessageBox.StandardButton.Ok)
+
+    def confirm_archiving(self, text: str, details: str) -> bool:
+        """Ask whether to start archiving, and return True if the user confirms it."""
+        box = QMessageBox(self)
+        box.setIcon(QMessageBox.Icon.Question)
+        box.setWindowTitle("Archive project")
+        box.setTextFormat(Qt.TextFormat.PlainText)
+        box.setText(text)
+        box.setDetailedText(details)
+        start_button = box.addButton(
+            "Start archiving", QMessageBox.ButtonRole.AcceptRole
+        )
+        cancel_button = box.addButton(QMessageBox.StandardButton.Cancel)
+        box.setDefaultButton(cancel_button)
+        box.setEscapeButton(cancel_button)
+        box.exec()
+        is_confirmed = box.clickedButton() is start_button
+        # The view would keep the dialog otherwise
+        box.deleteLater()
+        return is_confirmed
 
     def _setup_ui(self):
         # Destination directory

@@ -4,6 +4,7 @@ import os
 import pathlib
 import re
 import shutil
+import stat
 import time
 import warnings
 import zipfile
@@ -23,6 +24,7 @@ logger = logging.getLogger(__name__)
 # Called with the current stage, the amount done and the total amount of this stage
 type ProgressCallback = Callable[[str, int, int], None]
 
+_SUMMARY_NAME = "archive_summary.txt"
 _CHUNK_SIZE = 4 * 1024 * 1024
 _RENAME_ATTEMPTS = 5
 _RENAME_PAUSE_SECONDS = 2.0
@@ -65,7 +67,7 @@ class ArchivePlan:
     @property
     def incomplete_folder(self) -> pathlib.Path:
         """Folder that holds the archive until it is finished and checked."""
-        return self.target_folder.with_name(f"{self.target_folder.name}.incomplete")
+        return _get_incomplete_folder(self.target_folder)
 
 
 class ProjectArchivistModel:
@@ -105,6 +107,7 @@ class ProjectArchivistModel:
         Raises:
             ValueError: If the project or the destination is not set, or if the archive
                 and the project would be in the same folder or one inside the other.
+                This includes the folder of the unfinished archive.
             NotADirectoryError: If the project or the destination is not an existing
                 folder.
         """
@@ -133,7 +136,16 @@ class ProjectArchivistModel:
                 f" {self.project_path}. Select a destination outside the project and"
                 " its parent folder."
             )
-        return _find_unused_folder(target_folder)
+        unused_folder = _find_unused_folder(target_folder)
+        # An unfinished archive can be deleted, which must never delete the project
+        incomplete_folder = _get_incomplete_folder(unused_folder)
+        if project_path.is_relative_to(incomplete_folder.resolve()):
+            raise ValueError(
+                f"The project {self.project_path} is inside the folder"
+                f" {incomplete_folder}, which is needed for the unfinished archive."
+                " Select another destination."
+            )
+        return unused_folder
 
     def scan_project(self) -> ArchivePlan:
         """Determine what an archive of the project will contain, without writing.
@@ -227,10 +239,64 @@ def create_archive(
     _check_zip(zip_path, zipped_sizes, progress)
 
     summary = _create_summary(plan, copied_sizes, zipped_sizes, failed_notebooks)
-    summary_path = _find_unused_file(folder / "archive_summary.txt")
+    summary_path = _find_unused_file(folder / _SUMMARY_NAME)
     summary_path.write_text(summary, encoding="utf-8")
     _rename_finished_archive(folder, plan.target_folder)
     return plan.target_folder
+
+
+def has_incomplete_folder(plan: ArchivePlan) -> bool:
+    """Check if an earlier archiving has left `plan.incomplete_folder`.
+
+    A link to another folder does not count, because the app never creates one and
+    must not delete anything in the other folder.
+    """
+    folder = plan.incomplete_folder
+    return folder.is_dir() and not (folder.is_symlink() or folder.is_junction())
+
+
+def is_incomplete_folder_finished(plan: ArchivePlan) -> bool:
+    """Check if `plan.incomplete_folder` is a complete archive that was not renamed.
+
+    The summary is written after the check of the archive, so its presence means that
+    only the last action, the renaming, is missing.
+    """
+    return _get_expected_summary_path(plan).exists()
+
+
+def delete_incomplete_folder(plan: ArchivePlan) -> None:
+    """Delete `plan.incomplete_folder`, which an earlier archiving has left.
+
+    Call this only if `has_incomplete_folder()` returns True and the user agrees.
+
+    Raises:
+        OSError: If a file or folder cannot be deleted.
+    """
+    # First, so that a partly deleted folder is not mistaken for a complete archive
+    summary_path = _get_expected_summary_path(plan)
+    try:
+        summary_path.unlink(missing_ok=True)
+    except PermissionError as error:
+        _make_writable_and_retry(os.unlink, str(summary_path), error)
+    shutil.rmtree(plan.incomplete_folder, onexc=_make_writable_and_retry)
+
+
+def describe_skipped_content(plan: ArchivePlan) -> list[str]:
+    """List the skipped files and folders of a project as lines of text."""
+    return [
+        *_create_section(
+            "Skipped files",
+            [
+                f"{_get_relative_name(plan, file.path)} ({format_size(file.size)})"
+                for file in plan.skipped_files
+            ],
+        ),
+        "",
+        *_create_section(
+            "Skipped folders, with everything in them",
+            [_get_relative_name(plan, path) for path in plan.skipped_folders],
+        ),
+    ]
 
 
 def format_size(size: int) -> str:
@@ -265,6 +331,33 @@ class _Progress:
         # A file can have grown since the scan
         self._done = min(self._done + amount, self._total)
         self._report(self._stage, self._done, self._total)
+
+
+def _get_incomplete_folder(target_folder: pathlib.Path) -> pathlib.Path:
+    return target_folder.with_name(f"{target_folder.name}.incomplete")
+
+
+def _get_expected_summary_path(plan: ArchivePlan) -> pathlib.Path:
+    """Return the path that the summary has in a complete `plan.incomplete_folder`.
+
+    A restored project contains the summary of its old archive. This one is copied, so
+    the summary of the new archive has the first name that the project does not use.
+    """
+    name = _find_unused_file(plan.project_path / _SUMMARY_NAME).name
+    return plan.incomplete_folder / name
+
+
+def _make_writable_and_retry(
+    function: Callable[[str], object], path: str, error: BaseException
+) -> None:
+    """Delete a read-only file or folder, which Windows refuses at first.
+
+    Copies of read-only files are read-only too.
+    """
+    if function not in (os.unlink, os.rmdir):
+        raise error
+    os.chmod(path, stat.S_IWRITE)
+    function(path)
 
 
 def _find_unused_folder(folder: pathlib.Path) -> pathlib.Path:
@@ -556,13 +649,6 @@ def _create_summary(
     failed_notebooks: list[pathlib.Path],
 ) -> str:
     """Create the text of the summary file."""
-
-    def relative(path: pathlib.Path) -> str:
-        return path.relative_to(plan.project_path).as_posix()
-
-    def section(title: str, lines: list[str]) -> list[str]:
-        return ["", f"{title}: {len(lines)}", *(f"  {line}" for line in lines)]
-
     lines = [
         f"Project: {plan.project_path}",
         f"Archived: {datetime.datetime.now():%Y-%m-%d %H:%M}",
@@ -572,20 +658,23 @@ def _create_summary(
         f" ({format_size(sum(copied_sizes.values()))})",
         f"Files in the zip: {len(zipped_sizes)}"
         f" ({format_size(sum(zipped_sizes.values()))} before compression)",
-        *section(
-            "Skipped files",
-            [f"{relative(f.path)} ({format_size(f.size)})" for f in plan.skipped_files],
-        ),
-        *section(
-            "Skipped folders, with everything in them",
-            [relative(path) for path in plan.skipped_folders],
-        ),
-        *section(
+        "",
+        *describe_skipped_content(plan),
+        "",
+        *_create_section(
             "Notebooks that could not be converted to HTML",
-            [relative(path) for path in failed_notebooks],
+            [_get_relative_name(plan, path) for path in failed_notebooks],
         ),
     ]
     return "\n".join(lines) + "\n"
+
+
+def _create_section(title: str, lines: list[str]) -> list[str]:
+    return [f"{title}: {len(lines)}", *(f"  {line}" for line in lines)]
+
+
+def _get_relative_name(plan: ArchivePlan, path: pathlib.Path) -> str:
+    return path.relative_to(plan.project_path).as_posix()
 
 
 def _rename_finished_archive(folder: pathlib.Path, target_folder: pathlib.Path) -> None:

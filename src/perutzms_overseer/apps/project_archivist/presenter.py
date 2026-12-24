@@ -4,8 +4,15 @@ from typing import TypeGuard
 
 from perutzms_overseer.apps.interface import AppPresenterInterface
 from perutzms_overseer.apps.project_archivist.model import (
+    ArchivePlan,
     ProjectArchivistModel,
+    ProjectFile,
     create_archive,
+    delete_incomplete_folder,
+    describe_skipped_content,
+    format_size,
+    has_incomplete_folder,
+    is_incomplete_folder_finished,
 )
 from perutzms_overseer.apps.project_archivist.view import ProjectArchivistView
 
@@ -71,10 +78,22 @@ class ProjectArchivistPresenter(AppPresenterInterface[ProjectArchivistView]):
             self.view.show_error("No valid destination path selected.")
             return
 
-        logger.info("Archiving project, this may take a while")
-        self.view.show_info("Archiving project, this may take a while.")
         try:
-            archive_folder = create_archive(self.model.scan_project())
+            plan = self.model.scan_project()
+            # Checked only once, so that a folder is never deleted without being
+            # mentioned in the confirmation
+            replaces_incomplete = has_incomplete_folder(plan)
+            if not self.view.confirm_archiving(
+                _create_confirmation_text(plan, replaces_incomplete),
+                "\n".join(describe_skipped_content(plan)),
+            ):
+                logger.info("Archiving was cancelled before it started")
+                return
+            if replaces_incomplete:
+                logger.info("Deleting %s", plan.incomplete_folder)
+                delete_incomplete_folder(plan)
+            logger.info("Archiving project, this may take a while")
+            archive_folder = create_archive(plan)
         except Exception as e:
             logger.error("An error occurred while archiving the project", exc_info=True)
             self.view.show_error(f"An error occurred while archiving the project:\n{e}")
@@ -92,3 +111,39 @@ class ProjectArchivistPresenter(AppPresenterInterface[ProjectArchivistView]):
         if path is None:
             return False
         return path.exists()
+
+
+def _create_confirmation_text(plan: ArchivePlan, replaces_incomplete: bool) -> str:
+    """Describe what the archiving will do, for the user to confirm it."""
+
+    def describe_files(files: list[ProjectFile]) -> str:
+        return f"{len(files)} ({format_size(sum(file.size for file in files))})"
+
+    paragraphs = [
+        f"Project: {plan.project_path}\nArchive: {plan.target_folder}",
+        f"Files to copy: {describe_files(plan.files_to_copy)}\n"
+        f"Files to zip: {describe_files(plan.files_to_zip)}\n"
+        f"Skipped files: {len(plan.skipped_files)}\n"
+        f"Skipped folders: {len(plan.skipped_folders)}",
+    ]
+    default_folder = plan.target_folder.with_name(plan.project_path.resolve().name)
+    if plan.target_folder != default_folder:
+        paragraphs.append(
+            f"The folder {default_folder} exists already and will be kept. The new"
+            " archive therefore gets another name."
+        )
+    if replaces_incomplete:
+        if is_incomplete_folder_finished(plan):
+            paragraphs.append(
+                f"WARNING: The folder {plan.incomplete_folder} of an earlier run will"
+                " be deleted. It contains a complete archive that only could not be"
+                " renamed. To keep it, cancel and rename the folder to"
+                f" {plan.target_folder.name} yourself."
+            )
+        else:
+            paragraphs.append(
+                f"The unfinished archive {plan.incomplete_folder} of an earlier run"
+                " will be deleted. Cancel if somebody else is archiving this project"
+                " right now."
+            )
+    return "\n\n".join(paragraphs)
