@@ -21,6 +21,7 @@ from perutzms_overseer.apps.project_manager.presenter import ProjectManagerPrese
 from perutzms_overseer.apps.rawfile_analyzer.presenter import RawfileAnalyzerPresenter
 from perutzms_overseer.config import (
     UserConfigError,
+    get_config_path,
     load_user_config,
     setup_file_logging,
 )
@@ -126,6 +127,7 @@ def main():
     install_excepthook(main_window.view)
 
     LOGGER.info(f"PerutzMS Overseer v{APP_VERSION} launched.")
+    LOGGER.info("Settings file: %s", get_config_path())
 
     # Load user config (creates appdata dir and default config on first run)
     user_config = _load_settings(main_window.view)

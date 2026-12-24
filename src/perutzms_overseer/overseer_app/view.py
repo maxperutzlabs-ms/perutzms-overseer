@@ -2,6 +2,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QHBoxLayout,
     QListWidget,
+    QMessageBox,
     QSplitter,
     QStackedWidget,
     QVBoxLayout,
@@ -20,6 +21,10 @@ class OverseerView(QWidget):
     def __init__(self):
         super().__init__()
         self._setup_ui()
+
+    def show_error(self, message: str):
+        """Show an error message dialog."""
+        QMessageBox.critical(self, "Error", message)
 
     def _setup_ui(self):
         # Set the size of the main window

@@ -1,7 +1,13 @@
+import logging
+import os
+
 from PySide6.QtWidgets import QListWidgetItem
 
+from perutzms_overseer import config
 from perutzms_overseer.apps.interface import AppPresenterInterface
 from perutzms_overseer.overseer_app.view import OverseerView
+
+logger = logging.getLogger(__name__)
 
 
 class OverseerPresenter:
@@ -45,9 +51,34 @@ class OverseerPresenter:
 
     def _setup_view_connections(self):
         self.view.app_toolbar.currentItemChanged.connect(self._on_app_selected)
+        self.view.log_panel.open_settings_requested.connect(self._open_settings)
+        self.view.log_panel.open_log_folder_requested.connect(self._open_log_folder)
 
     def _setup_view_attributes(self): ...
 
     def _on_app_selected(self, item: QListWidgetItem):
         app_index = self._app_name_to_index[item.text()]
         self.view.app_container.setCurrentIndex(app_index)
+
+    def _open_settings(self):
+        """Open the settings file, and create it first if it is missing."""
+        path = config.get_config_path()
+        try:
+            config.ensure_user_config()
+            # Not the default program, because Windows often has none for YAML files
+            os.startfile("notepad.exe", arguments=f'"{path}"')
+        except OSError as error:
+            logger.error("Could not open the settings file %s: %s", path, error)
+            self.view.show_error(
+                f"The settings file {path} could not be opened:\n{error}"
+            )
+
+    def _open_log_folder(self):
+        folder = config.get_log_path().parent
+        try:
+            os.startfile(folder)
+        except OSError as error:
+            logger.error("Could not open the log folder %s: %s", folder, error)
+            self.view.show_error(
+                f"The log folder {folder} could not be opened:\n{error}"
+            )

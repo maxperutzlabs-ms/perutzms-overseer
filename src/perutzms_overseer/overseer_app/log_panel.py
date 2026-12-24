@@ -2,6 +2,7 @@ import html as _html
 import logging
 import time
 
+from PySide6.QtCore import Signal
 from PySide6.QtGui import QFontDatabase
 from PySide6.QtWidgets import (
     QHBoxLayout,
@@ -21,6 +22,7 @@ _LOG_LEVEL_COLORS: dict[int, str] = {
 }
 _APP_LOG_PREFIX = "perutzms_overseer.apps."
 _PKG_LOG_PREFIX = "perutzms_overseer."
+_BUTTON_STYLE = "height: 20px; min-width: 56px; padding: 0 8px; font-size: 8pt;"
 
 
 def _level_color(levelno: int) -> str:
@@ -31,7 +33,13 @@ def _level_color(levelno: int) -> str:
 
 
 class LogPanel(QWidget):
-    """Scrollable, syntax-colored log display with a count status bar."""
+    """Scrollable, syntax-colored log display with a count status bar.
+
+    The status bar also has buttons to open the settings file and the log folder.
+    """
+
+    open_settings_requested = Signal()
+    open_log_folder_requested = Signal()
 
     _info_count: int
     _warning_count: int
@@ -74,8 +82,17 @@ class LogPanel(QWidget):
         self._error_label = QLabel()
 
         self._clear_button = QPushButton("Clear log")
-        self._clear_button.setStyleSheet(
-            "height: 20px; min-width: 56px; padding: 0 8px; font-size: 8pt;"
+        self._clear_button.setStyleSheet(_BUTTON_STYLE)
+        self._settings_button = QPushButton("Open settings")
+        self._settings_button.setStyleSheet(_BUTTON_STYLE)
+        self._settings_button.setToolTip(
+            "Open the settings file in a text editor.\n"
+            "Restart the app to apply your changes."
+        )
+        self._log_folder_button = QPushButton("Open log folder")
+        self._log_folder_button.setStyleSheet(_BUTTON_STYLE)
+        self._log_folder_button.setToolTip(
+            "Open the folder that contains the log file."
         )
 
         status_layout.addWidget(self._info_label)
@@ -84,6 +101,10 @@ class LogPanel(QWidget):
         status_layout.addSpacing(16)
         status_layout.addWidget(self._error_label)
         status_layout.addStretch()
+        status_layout.addWidget(self._settings_button)
+        status_layout.addSpacing(4)
+        status_layout.addWidget(self._log_folder_button)
+        status_layout.addSpacing(4)
         status_layout.addWidget(self._clear_button)
 
         layout.addWidget(self.text_edit)
@@ -92,6 +113,8 @@ class LogPanel(QWidget):
 
         self._update_status_labels()
         self._clear_button.clicked.connect(self._clear)
+        self._settings_button.clicked.connect(self.open_settings_requested.emit)
+        self._log_folder_button.clicked.connect(self.open_log_folder_requested.emit)
 
     def append_record(self, record: logging.LogRecord) -> None:
         """Append a formatted, colored log record.
