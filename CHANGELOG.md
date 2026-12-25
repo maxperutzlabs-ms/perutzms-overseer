@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [0.4.0] - 2026-12-25
 
 **Check archives that were created with version 0.3.0 or earlier**, especially before you delete a project. They can be incomplete, in some cases although the app reported success:
 

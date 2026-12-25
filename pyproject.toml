@@ -1,6 +1,6 @@
 [project]
 name = "perutzms-overseer"
-version = "0.4.0.dev1"
+version = "0.4.0"
 description = "A GUI application for managing proteomics mass spectrometry projects."
 readme = "README.md"
 license = "Apache-2.0"
