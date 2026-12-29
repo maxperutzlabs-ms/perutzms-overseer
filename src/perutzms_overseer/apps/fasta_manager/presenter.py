@@ -169,25 +169,37 @@ class FastaManagerPresenter(AppPresenterInterface[FastaManagerView]):
 
     def _create_combined_fasta_with_decoy(self, filename: str):
         """Combine selected FASTA files and add decoy entries."""
-        if not self._path_is_valid(self.model.destination_directory):
-            logger.warning("Destination directory not set or does not exist")
-            self.view.show_error("Destination directory not set or does not exist")
-            return
-        selected_files = self.view.get_selected_files()
-        self.model.combine_fasta(selected_files, filename, add_decoy=True)
-        logger.info("Combined FASTA file with decoys created: %s", filename)
-        self.view.show_info("Combined FASTA file with decoys created.")
+        self._create_combined_fasta(filename, add_decoy=True)
 
     def _create_combined_fasta_without_decoy(self, filename: str):
         """Combine selected FASTA files into a single file without decoy entries."""
+        self._create_combined_fasta(filename, add_decoy=False)
+
+    def _create_combined_fasta(self, filename: str, *, add_decoy: bool) -> None:
         if not self._path_is_valid(self.model.destination_directory):
             logger.warning("Destination directory not set or does not exist")
             self.view.show_error("Destination directory not set or does not exist")
             return
         selected_files = self.view.get_selected_files()
-        self.model.combine_fasta(selected_files, filename, add_decoy=False)
-        logger.info("Combined FASTA file created: %s", filename)
-        self.view.show_info("Combined FASTA file created.")
+        try:
+            dropped_duplicates = self.model.combine_fasta(
+                selected_files, filename, add_decoy=add_decoy
+            )
+        except (ValueError, OSError) as error:
+            logger.error("Could not create combined FASTA file %r: %s", filename, error)
+            self.view.show_error(str(error))
+            return
+        label = (
+            "Combined FASTA file with decoys created"
+            if add_decoy
+            else "Combined FASTA file created"
+        )
+        if dropped_duplicates:
+            message = f"{label}. Dropped {dropped_duplicates} identical duplicate(s)."
+        else:
+            message = f"{label}."
+        logger.info("%s (%s)", message, filename)
+        self.view.show_info(message)
 
     def _path_is_valid(self, path: pathlib.Path | None) -> TypeGuard[pathlib.Path]:
         """Check if a path is valid and exists."""

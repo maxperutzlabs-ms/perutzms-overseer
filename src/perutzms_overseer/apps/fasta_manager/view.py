@@ -134,11 +134,11 @@ class FastaManagerView(QWidget):
     def _select_file_for_combining_fasta(self):
         filenames = self.get_selected_files()
         if not filenames:
-            suggested_name = pathlib.Path(self.get_destination())
-        else:
-            directory = pathlib.Path(self.get_destination())
-            file_basenames = [pathlib.Path(name).stem for name in filenames]
-            suggested_name = directory / ("_".join(file_basenames) + ".fasta")
+            self.show_info("Tick at least one FASTA file to combine.")
+            return
+        directory = pathlib.Path(self.get_destination())
+        file_basenames = [pathlib.Path(name).stem for name in filenames]
+        suggested_name = directory / ("_".join(file_basenames) + ".fasta")
 
         file_path, _ = QFileDialog.getSaveFileName(
             self,
@@ -152,11 +152,11 @@ class FastaManagerView(QWidget):
     def _select_file_for_combining_fragpipe_fasta(self):
         filenames = self.get_selected_files()
         if not filenames:
-            suggested_name = pathlib.Path(self.get_destination())
-        else:
-            directory = pathlib.Path(self.get_destination())
-            file_basenames = [pathlib.Path(name).stem for name in filenames]
-            suggested_name = directory / ("REV_" + "_".join(file_basenames) + ".fasta")
+            self.show_info("Tick at least one FASTA file to combine.")
+            return
+        directory = pathlib.Path(self.get_destination())
+        file_basenames = [pathlib.Path(name).stem for name in filenames]
+        suggested_name = directory / ("REV_" + "_".join(file_basenames) + ".fasta")
 
         file_path, _ = QFileDialog.getSaveFileName(
             self,

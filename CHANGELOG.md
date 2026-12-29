@@ -5,12 +5,14 @@
 ### Changed
 - **Breaking:** Removed the field "Regex for FASTA selection" from the Fasta Manager. To change which files are listed, edit `regex_pattern` under `fasta_manager` in the settings file and restart the app.
 - The dialog for copying notebooks from the repository now shows only `.ipynb` files.
+- Combining FASTA files now keeps only one copy of identical duplicate entries (same identifier, header and sequence) and reports how many were dropped. Conflicting duplicates (different header or sequence, also within one file) now stop the combination with an error naming the identifiers and files. Creating a FragPipe FASTA with decoys is now refused if an input already contains `rev_` decoy entries.
 
 ### Fixed
 - An error while a combined FASTA file is written or the contaminants FASTA is downloaded no longer leaves a partly written file, and an existing combined FASTA file stays unchanged.
 - When files are copied from the repository in the Fasta Manager or Notebook Manager, a file that is missing, exists already or cannot be read no longer stops the others. One message names the files that were copied and those that were not, with the reason. A failed copy no longer leaves a partly written file.
 - The Notebook Manager no longer reports copied notebooks if the file dialog was cancelled or nothing was copied.
 - Downloading the contaminants FASTA now checks the destination folder and for an existing file before accessing the network, uses a timeout so a stalled connection does not freeze the window, and explains whether the file was not found (404), the connection failed or timed out, or the file could not be saved. An unreachable FASTA repository path now logs a warning.
+- With no FASTA file ticked, the combine buttons now ask the user to tick a file instead of opening a save dialog and reporting success without writing a file. Errors while reading or saving a combined FASTA are now shown as a clear message naming the file.
 
 ## [0.4.0] - 2026-12-25
 

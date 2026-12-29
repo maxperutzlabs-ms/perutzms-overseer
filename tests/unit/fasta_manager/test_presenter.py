@@ -221,3 +221,44 @@ class TestFastaManagerPresenter:
 
         assert len(shown_errors) == 1
         assert expected_fragment in shown_errors[0].lower()
+
+    @pytest.mark.parametrize(
+        "button_name", ["combine_fasta_button", "combine_fragpipe_fasta_button"]
+    )
+    def test_combine_with_nothing_ticked_asks_without_save_dialog(
+        self,
+        presenter: FastaManagerPresenter,
+        monkeypatch: pytest.MonkeyPatch,
+        button_name: str,
+    ):
+        shown_info: list[str] = []
+        monkeypatch.setattr(presenter.view, "show_info", shown_info.append)
+        getattr(presenter.view, button_name).click()
+        assert len(shown_info) == 1
+        assert "tick" in shown_info[0].lower()
+
+    def test_combine_reports_dropped_duplicates_and_expected_errors(
+        self,
+        presenter: FastaManagerPresenter,
+        tmp_path: pathlib.Path,
+        monkeypatch: pytest.MonkeyPatch,
+        shown_errors: list[str],
+        caplog: pytest.LogCaptureFixture,
+    ):
+        project = create_project(tmp_path / "P1", "a.fasta", "b.fasta")
+        presenter.update_project_path(project)
+        shown_info: list[str] = []
+        monkeypatch.setattr(presenter.view, "show_info", shown_info.append)
+
+        with caplog.at_level(logging.INFO):
+            presenter.view.combine_fasta.emit("out.fasta")
+        assert len(shown_info) == 1
+        assert "1" in shown_info[0]
+        assert "Dropped 1 identical duplicate" in caplog.text
+        assert shown_errors == []
+
+        (project / "data" / "fasta" / "b.fasta").unlink()
+        presenter.view.combine_fasta.emit("out.fasta")
+        assert len(shown_errors) == 1
+        assert "b.fasta" in shown_errors[0]
+        assert len(shown_info) == 1
