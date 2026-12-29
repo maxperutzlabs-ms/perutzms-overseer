@@ -11,6 +11,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from perutzms_overseer.widgets.dialogs import confirm
 from perutzms_overseer.widgets.path_selector import PathSelectionWidget
 
 
@@ -38,6 +39,10 @@ class ProjectManagerView(QWidget):
 
     def show_info(self, message: str):
         QMessageBox.information(self, "Info", message, QMessageBox.StandardButton.Ok)
+
+    def confirm_add_folders(self, text: str) -> bool:
+        """Ask whether to add the project folders to a non-empty folder."""
+        return confirm(self, "Folder is not empty", text, "Add folders")
 
     def _setup_ui(self):
         """Initialize the UI components."""

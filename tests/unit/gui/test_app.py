@@ -9,7 +9,10 @@ from perutzms_overseer import config
 from perutzms_overseer.apps.fasta_manager.presenter import FastaManagerPresenter
 from perutzms_overseer.apps.notebook_manager.presenter import NotebookManagerPresenter
 from perutzms_overseer.apps.project_archivist.presenter import ProjectArchivistPresenter
-from perutzms_overseer.apps.project_manager.presenter import ProjectManagerPresenter
+from perutzms_overseer.apps.project_manager.presenter import (
+    ProjectLoadStatus,
+    ProjectManagerPresenter,
+)
 from perutzms_overseer.apps.rawfile_analyzer.presenter import RawfileAnalyzerPresenter
 from perutzms_overseer.gui.app import (
     APP_LIST,
@@ -28,6 +31,7 @@ class LoadedApps:
         self.archivist = ProjectArchivistPresenter()
         self.project_manager = ProjectManagerPresenter()
         self.shown_errors: list[str] = []
+        self.shown_info: list[str] = []
 
         self.tools = {
             "Fasta Manager": self.fasta,
@@ -40,6 +44,9 @@ class LoadedApps:
         monkeypatch.setattr(
             self.project_manager.view, "show_error", self.shown_errors.append
         )
+        monkeypatch.setattr(
+            self.project_manager.view, "show_info", self.shown_info.append
+        )
         self.project_manager.connect_on_project_loaded(
             _create_project_path_updater(
                 self.tools, self.project_manager.view.show_error
@@ -49,6 +56,10 @@ class LoadedApps:
     def load(self, path: pathlib.Path) -> None:
         self.project_manager.view.project_path_selected.emit(path)
         self.project_manager.view.load_project_requested.emit()
+
+    def create(self, path: pathlib.Path) -> None:
+        self.project_manager.view.project_path_selected.emit(path)
+        self.project_manager.view.create_project_requested.emit()
 
     def get_folders(self) -> list[pathlib.Path | None]:
         return [
@@ -148,11 +159,135 @@ class TestLoadProject:
     ):
         labels = []
 
-        def update_tools(path: pathlib.Path) -> bool:
+        def update_tools(path: pathlib.Path) -> ProjectLoadStatus:
             labels.append(apps.get_active_project())
-            return True
+            return ProjectLoadStatus.LOADED
 
         apps.project_manager.connect_on_project_loaded(update_tools)
         apps.load(tmp_path)
         assert tmp_path.name not in labels[0]
         assert tmp_path.name in apps.get_active_project()
+
+
+@pytest.mark.unit
+class TestCreateProject:
+    @pytest.mark.parametrize("action", ["create", "load"])
+    def test_relative_path_is_refused(
+        self,
+        apps: LoadedApps,
+        tmp_path: pathlib.Path,
+        monkeypatch: pytest.MonkeyPatch,
+        action: str,
+    ):
+        monkeypatch.chdir(tmp_path)
+        project = pathlib.Path("relative_project")
+        if action == "load":
+            (tmp_path / project).mkdir()
+            apps.load(project)
+        else:
+            apps.create(project)
+            assert not (tmp_path / project).exists()
+
+        assert apps.get_folders() == [None] * 4
+        assert len(apps.shown_errors) == 1
+        assert "not a full path" in apps.shown_errors[0]
+        assert apps.shown_info == []
+
+    def test_create_project_creates_skeleton_and_loads_it(
+        self, apps: LoadedApps, tmp_path: pathlib.Path
+    ):
+        project = tmp_path / "P1"
+        apps.create(project)
+
+        assert (project / "data" / "fasta").is_dir()
+        assert apps.get_folders() == [
+            project / "data" / "fasta",
+            project / "notebooks",
+            project / "data" / "raw",
+            project,
+        ]
+        assert "P1" in apps.get_active_project()
+        assert apps.shown_errors == []
+        assert len(apps.shown_info) == 1
+
+    def test_create_project_with_tool_failure_shows_only_error_dialog(
+        self, apps: LoadedApps, tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch
+    ):
+        def fail() -> None:
+            raise PermissionError("access denied")
+
+        project = tmp_path / "P1"
+        monkeypatch.setattr(apps.fasta.model, "update_fasta_files_in_destination", fail)
+        apps.create(project)
+
+        assert (project / "data" / "fasta").is_dir()
+        assert "P1" in apps.get_active_project()
+        assert len(apps.shown_errors) == 1
+        assert "Fasta Manager: access denied" in apps.shown_errors[0]
+        assert apps.shown_info == []
+
+    def test_create_project_without_path_shows_error(self, apps: LoadedApps):
+        apps.project_manager.view.create_project_requested.emit()
+
+        assert len(apps.shown_errors) == 1
+        assert apps.shown_info == []
+
+    def test_create_project_failure_does_not_load_project(
+        self, apps: LoadedApps, tmp_path: pathlib.Path
+    ):
+        apps.create(tmp_path / "missing" / "P1")
+
+        assert apps.get_folders() == [None] * 4
+        assert len(apps.shown_errors) == 1
+        assert apps.shown_info == []
+
+    def test_create_project_in_nonempty_folder_declined_changes_nothing(
+        self, apps: LoadedApps, tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch
+    ):
+        project = tmp_path / "P1"
+        project.mkdir()
+        (project / "notes.txt").write_text("keep", encoding="utf-8")
+        questions: list[str] = []
+
+        def decline(text: str) -> bool:
+            questions.append(text)
+            return False
+
+        monkeypatch.setattr(apps.project_manager.view, "confirm_add_folders", decline)
+        apps.create(project)
+
+        assert len(questions) == 1
+        assert not (project / "data").exists()
+        assert apps.get_folders() == [None] * 4
+        assert apps.shown_errors == []
+        assert apps.shown_info == []
+
+    def test_create_project_in_nonempty_folder_accepted_creates_and_loads(
+        self, apps: LoadedApps, tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch
+    ):
+        project = tmp_path / "P1"
+        project.mkdir()
+        existing = project / "notes.txt"
+        existing.write_text("keep", encoding="utf-8")
+        monkeypatch.setattr(
+            apps.project_manager.view, "confirm_add_folders", lambda text: True
+        )
+        apps.create(project)
+
+        assert existing.exists()
+        assert (project / "data" / "raw").is_dir()
+        assert "P1" in apps.get_active_project()
+        assert apps.shown_errors == []
+        assert len(apps.shown_info) == 1
+
+    def test_create_project_in_empty_folder_does_not_ask(
+        self, apps: LoadedApps, tmp_path: pathlib.Path
+    ):
+        project = tmp_path / "P1"
+        project.mkdir()
+        apps.create(project)
+
+        assert (project / "data" / "raw").is_dir()
+        assert "P1" in apps.get_active_project()
+        assert apps.shown_errors == []
+        assert len(apps.shown_info) == 1

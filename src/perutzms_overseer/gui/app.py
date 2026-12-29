@@ -17,7 +17,10 @@ from perutzms_overseer.apps.notebook_manager.presenter import NotebookManagerPre
 from perutzms_overseer.apps.project_archivist.presenter import (
     ProjectArchivistPresenter,
 )
-from perutzms_overseer.apps.project_manager.presenter import ProjectManagerPresenter
+from perutzms_overseer.apps.project_manager.presenter import (
+    ProjectLoadStatus,
+    ProjectManagerPresenter,
+)
 from perutzms_overseer.apps.rawfile_analyzer.presenter import RawfileAnalyzerPresenter
 from perutzms_overseer.config import (
     UserConfigError,
@@ -173,7 +176,7 @@ def _load_settings(parent: QWidget) -> dict[str, dict]:
 
 def _create_project_path_updater(
     apps: dict[str, AppPresenterInterface], show_error: Callable[[str], None]
-) -> Callable[[pathlib.Path], bool]:
+) -> Callable[[pathlib.Path], ProjectLoadStatus]:
     """Create a function that updates the project path for all apps.
 
     An error in one app does not stop the update of the others. All errors are
@@ -186,10 +189,10 @@ def _create_project_path_updater(
         show_error: Function that shows an error message to the user.
 
     Returns:
-        A function that returns True if at least one app was updated.
+        A function that returns whether all, some, or no apps were updated.
     """
 
-    def _update_app_project_paths(project_path: pathlib.Path) -> bool:
+    def _update_app_project_paths(project_path: pathlib.Path) -> ProjectLoadStatus:
         failures = []
         for name, app in apps.items():
             try:
@@ -203,22 +206,25 @@ def _create_project_path_updater(
                     exc_info=True,
                 )
                 failures.append(f"{name}: {str(error) or type(error).__name__}")
+        if not failures:
+            return ProjectLoadStatus.LOADED
         any_updated = len(failures) < len(apps)
-        if failures:
-            if any_updated:
-                consequence = (
-                    "These tools may still use the previous project. Check the folders"
-                    " they show before you use them. All other tools use the new"
-                    " project."
-                )
-            else:
-                consequence = "The previous project stays active."
-            show_error(
-                f"The project {project_path.name!r} could not be loaded in:\n\n"
-                + "\n".join(failures)
-                + f"\n\n{consequence}"
+        if any_updated:
+            consequence = (
+                "These tools may still use the previous project. Check the folders"
+                " they show before you use them. All other tools use the new"
+                " project."
             )
-        return any_updated
+            status = ProjectLoadStatus.PARTIAL
+        else:
+            consequence = "The previous project stays active."
+            status = ProjectLoadStatus.FAILED
+        show_error(
+            f"The project {project_path.name!r} could not be loaded in:\n\n"
+            + "\n".join(failures)
+            + f"\n\n{consequence}"
+        )
+        return status
 
     return _update_app_project_paths
 

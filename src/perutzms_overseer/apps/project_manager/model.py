@@ -15,6 +15,11 @@ PROJECT_SKELETON = {
 
 def create_project_skeleton(root: pathlib.Path, skeleton: dict[str, list[str]]):
     logger.info(f"Attempting to create project skeleton at {root}")
+    if not root.is_absolute():
+        raise ValueError(
+            f"The project path {root.as_posix()!r} is relative. "
+            "Provide a full path, for example 'D:/projects/my_project'."
+        )
     parent_dir = root.parent
     if not parent_dir.exists():
         logger.error(
