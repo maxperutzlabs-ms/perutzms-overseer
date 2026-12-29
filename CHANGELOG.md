@@ -8,6 +8,7 @@
 - Combining FASTA files now keeps only one copy of identical duplicate entries (same identifier, header and sequence) and reports how many were dropped. Conflicting duplicates (different header or sequence, also within one file) now stop the combination with an error naming the identifiers and files. Creating a FragPipe FASTA with decoys is now refused if an input already contains `rev_` decoy entries.
 - The Fasta Manager now updates its file list after a combined FASTA file was created. The combined file and new files that contain `rev_` decoy entries are listed without a tick mark.
 - Creating a project now loads it automatically. If a tool cannot load it, an error message names the tool. If the chosen folder already exists and is not empty, the app asks before adding the project folders.
+- The "Active project" box now states when the selected folder is not the loaded project and shows the full path of the loaded project as a tooltip.
 
 ### Fixed
 - An error while a combined FASTA file is written or the contaminants FASTA is downloaded no longer leaves a partly written file, and an existing combined FASTA file stays unchanged.
@@ -22,6 +23,7 @@
 - Unreadable raw files or folders are now skipped with a warning and listed with the reason in the final error message, instead of stopping the whole table. If no file can be read, no table is written and the user is not asked to overwrite.
 - Fixed the typo in the Rawfile Analyzer button text ("Create rawfile metadata table").
 - Creating a project without a selected folder now shows an error message instead of doing nothing. Relative project paths are now refused when creating or loading a project.
+- After the project path field was cleared, "Create Project Directory" and "Load Project" no longer use the previous path.
 
 ## [0.4.0] - 2026-12-25
 

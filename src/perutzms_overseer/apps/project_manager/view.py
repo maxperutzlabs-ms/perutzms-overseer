@@ -17,6 +17,7 @@ from perutzms_overseer.widgets.path_selector import PathSelectionWidget
 
 class ProjectManagerView(QWidget):
     project_path_selected = Signal(pathlib.Path)
+    project_path_cleared = Signal()
     create_project_requested = Signal()
     load_project_requested = Signal()
 
@@ -31,8 +32,23 @@ class ProjectManagerView(QWidget):
     def set_project_path(self, path: pathlib.Path):
         self.project_select_widget.set_path(path)
 
-    def set_active_project_label_text(self, text: str):
-        self.active_project_label.setText(text)
+    def set_active_project(self, path: pathlib.Path | None, selection_differs: bool):
+        """Show the loaded project and whether the selected folder differs."""
+        if selection_differs:
+            self.project_status_label.setText(
+                "Selected folder not loaded.\nActive project:"
+            )
+            self.project_status_label.setStyleSheet("color: #b45309;")
+        else:
+            self.project_status_label.setText("Active project:")
+            self.project_status_label.setStyleSheet("")
+
+        if path is None:
+            self.active_project_label.setText("no project loaded ...")
+            self.project_status_frame.setToolTip("")
+        else:
+            self.active_project_label.setText(f"<b>{path.name}</b>")
+            self.project_status_frame.setToolTip(path.as_posix())
 
     def show_error(self, message: str):
         QMessageBox.critical(self, "Error", message)
@@ -58,11 +74,9 @@ class ProjectManagerView(QWidget):
         )
 
         self.project_status_label = QLabel()
-        self.project_status_label.setText("Active project:")
         self.project_status_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
 
         self.active_project_label = QLabel()
-        self.active_project_label.setText("no project loaded ...")
         self.active_project_label.setMinimumWidth(150)
         self.active_project_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
 
@@ -80,15 +94,16 @@ class ProjectManagerView(QWidget):
         project_path_layout.addWidget(project_path_edit)
         project_path_layout.addWidget(project_reveal_button)
 
-        project_status_frame = QFrame()
-        project_status_frame.setFrameShape(QFrame.Shape.StyledPanel)
-        project_status_layout = QVBoxLayout(project_status_frame)
+        self.project_status_frame = QFrame()
+        self.project_status_frame.setFrameShape(QFrame.Shape.StyledPanel)
+        project_status_layout = QVBoxLayout(self.project_status_frame)
         project_status_layout.addWidget(self.project_status_label)
         project_status_layout.addWidget(self.active_project_label)
+        self.set_active_project(None, False)
 
         project_selection_layout = QHBoxLayout()
         project_selection_layout.addLayout(project_path_layout)
-        project_selection_layout.addWidget(project_status_frame)
+        project_selection_layout.addWidget(self.project_status_frame)
 
         # Add widgets to main layout
         main_layout = QVBoxLayout()
@@ -102,6 +117,7 @@ class ProjectManagerView(QWidget):
         self.create_button.clicked.connect(self._on_create_project)
         self.load_button.clicked.connect(self._on_load_project)
         self.project_select_widget.path_changed.connect(self.project_path_selected)
+        self.project_select_widget.path_cleared.connect(self.project_path_cleared)
 
     def _on_create_project(self):
         self.create_project_requested.emit()

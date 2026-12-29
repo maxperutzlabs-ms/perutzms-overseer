@@ -28,6 +28,7 @@ class ProjectManagerPresenter(AppPresenterInterface[ProjectManagerView]):
     def __init__(self):
         self.view = ProjectManagerView()
         self.model = ProjectManagerModel()
+        self._loaded_project_path: pathlib.Path | None = None
         self._on_project_loaded = lambda x: ProjectLoadStatus.LOADED
 
         self._setup_view_connections()
@@ -37,6 +38,7 @@ class ProjectManagerPresenter(AppPresenterInterface[ProjectManagerView]):
     def update_project_path(self, path: pathlib.Path):
         self.model.project_path = path
         self.view.set_project_path(self.model.project_path)
+        self._update_active_project_display()
 
     def connect_on_project_loaded(
         self, callback: Callable[[pathlib.Path], ProjectLoadStatus]
@@ -53,8 +55,21 @@ class ProjectManagerPresenter(AppPresenterInterface[ProjectManagerView]):
 
     def _setup_view_connections(self):
         self.view.project_path_selected.connect(self.update_project_path)
+        self.view.project_path_cleared.connect(self._clear_project_path)
         self.view.create_project_requested.connect(self._create_project)
         self.view.load_project_requested.connect(self._load_project)
+
+    def _clear_project_path(self):
+        self.model.project_path = None
+        self._update_active_project_display()
+
+    def _update_active_project_display(self):
+        selection_differs = (
+            self._loaded_project_path is not None
+            and self.model.project_path is not None
+            and self.model.project_path != self._loaded_project_path
+        )
+        self.view.set_active_project(self._loaded_project_path, selection_differs)
 
     def _create_project(self):
         project_path = self._get_absolute_project_path("create")
@@ -100,7 +115,8 @@ class ProjectManagerPresenter(AppPresenterInterface[ProjectManagerView]):
             return ProjectLoadStatus.FAILED
         status = self._on_project_loaded(project_path)
         if status is not ProjectLoadStatus.FAILED:
-            self.view.set_active_project_label_text(f"<b>{project_path.name}</b>")
+            self._loaded_project_path = project_path
+            self._update_active_project_display()
         return status
 
     def _get_absolute_project_path(self, action: str) -> pathlib.Path | None:
