@@ -32,6 +32,8 @@ class LoadedApps:
         self.project_manager = ProjectManagerPresenter()
         self.shown_errors: list[str] = []
         self.shown_info: list[str] = []
+        self.subfolder_questions: list[str] = []
+        self.create_subfolders = False
 
         self.tools = {
             "Fasta Manager": self.fasta,
@@ -47,11 +49,16 @@ class LoadedApps:
         monkeypatch.setattr(
             self.project_manager.view, "show_info", self.shown_info.append
         )
-        self.project_manager.connect_on_project_loaded(
-            _create_project_path_updater(
-                self.tools, self.project_manager.view.show_error
-            )
+        self.update_tools = _create_project_path_updater(
+            self.tools,
+            self.project_manager.view.show_error,
+            self._answer_subfolder_question,
         )
+        self.project_manager.connect_on_project_loaded(self.update_tools)
+
+    def _answer_subfolder_question(self, text: str) -> bool:
+        self.subfolder_questions.append(text)
+        return self.create_subfolders
 
     def load(self, path: pathlib.Path) -> None:
         self.project_manager.view.project_path_selected.emit(path)
@@ -137,14 +144,82 @@ class TestLoadProject:
         assert len(apps.shown_errors) == 1
         assert "Fasta Manager: access denied" in apps.shown_errors[0]
 
-    def test_tools_use_the_project_folder_if_a_file_has_the_name_of_their_subfolder(
+    def test_tools_use_the_project_folder_if_their_subfolder_cannot_be_created(
         self, apps: LoadedApps, tmp_path: pathlib.Path
     ):
+        apps.create_subfolders = True
         (tmp_path / "data").mkdir()
         for name in ("data/fasta", "data/raw", "notebooks"):
             (tmp_path / name).touch()
         apps.load(tmp_path)
         assert apps.get_folders() == [tmp_path] * 4
+        assert len(apps.shown_errors) == 1
+        for name in ("data/fasta", "data/raw", "notebooks"):
+            assert name in apps.shown_errors[0]
+        assert tmp_path.name in apps.get_active_project()
+
+    @pytest.mark.parametrize("accept", [True, False])
+    def test_missing_subfolders_are_listed_in_one_question(
+        self,
+        apps: LoadedApps,
+        tmp_path: pathlib.Path,
+        caplog: pytest.LogCaptureFixture,
+        accept: bool,
+    ):
+        (tmp_path / "notebooks").mkdir()
+        apps.create_subfolders = accept
+        with caplog.at_level("INFO"):
+            apps.load(tmp_path)
+
+        assert len(apps.subfolder_questions) == 1
+        assert "data/fasta" in apps.subfolder_questions[0]
+        assert "data/raw" in apps.subfolder_questions[0]
+        assert "notebooks" not in apps.subfolder_questions[0]
+        outcome = "were created" if accept else "were not created"
+        assert f"{outcome}: data/fasta, data/raw" in caplog.text
+        assert (tmp_path / "data").exists() is accept
+        assert apps.get_folders() == [
+            tmp_path / "data" / "fasta" if accept else tmp_path,
+            tmp_path / "notebooks",
+            tmp_path / "data" / "raw" if accept else tmp_path,
+            tmp_path,
+        ]
+
+        # Asks again only if the folders are still missing
+        apps.load(tmp_path)
+        assert len(apps.subfolder_questions) == (1 if accept else 2)
+
+    @pytest.mark.parametrize("is_full_path", [True, False])
+    def test_folder_outside_the_project_is_not_offered(
+        self, apps: LoadedApps, tmp_path: pathlib.Path, is_full_path: bool
+    ):
+        project, outside = tmp_path / "P1", tmp_path / "shared"
+        for name in ("notebooks", "data/raw"):
+            (project / name).mkdir(parents=True)
+        subfolder = str(outside) if is_full_path else "../shared"
+        apps.fasta.apply_settings({"fasta_subdirectory": subfolder})
+        apps.create_subfolders = True
+        apps.load(project)
+
+        assert apps.subfolder_questions == []
+        assert not outside.exists()
+        assert apps.fasta.model.destination_directory == project
+
+    def test_project_deleted_during_the_question_is_not_created_again(
+        self, apps: LoadedApps, tmp_path: pathlib.Path
+    ):
+        project = tmp_path / "P1"
+        project.mkdir()
+
+        def delete_project_and_accept(text: str) -> bool:
+            project.rmdir()
+            return True
+
+        update = _create_project_path_updater(
+            apps.tools, apps.shown_errors.append, delete_project_and_accept
+        )
+        assert update(project) is ProjectLoadStatus.FAILED
+        assert not project.exists()
 
     def test_project_that_disappears_while_loading_does_not_become_active(
         self, apps: LoadedApps, tmp_path: pathlib.Path
@@ -154,12 +229,12 @@ class TestLoadProject:
         p2.mkdir()
         apps.load(p1)
 
-        update = _create_project_path_updater(apps.tools, apps.shown_errors.append)
         apps.project_manager.connect_on_project_loaded(
-            lambda path: update(path / "missing")
+            lambda path: apps.update_tools(path / "missing")
         )
         apps.load(p2)
 
+        assert not (p2 / "missing").exists()
         assert apps.get_folders() == [p1] * 4
         assert apps.shown_errors[0].count("Project folder not found") == 4
         assert "P1" in apps.get_active_project()
@@ -272,6 +347,7 @@ class TestCreateProject:
             project / "data" / "raw",
             project,
         ]
+        assert apps.subfolder_questions == []
         assert "P1" in apps.get_active_project()
         assert apps.shown_errors == []
         assert len(apps.shown_info) == 1

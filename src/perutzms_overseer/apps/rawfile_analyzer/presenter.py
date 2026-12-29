@@ -28,6 +28,9 @@ class RawfileAnalyzerPresenter(AppPresenterInterface[RawfileAnalyzerView]):
             _rawfile_directory = path
         self._update_rawfile_dir(_rawfile_directory)
 
+    def get_project_subfolder(self) -> str:
+        return self.model.root_directory_rawfile_subdir
+
     def _setup_view_connections(self):
         self.view.rawfile_dir_selected.connect(self._update_rawfile_dir)
         self.view.create_metadata_table_requested.connect(self._create_metadata_table)

@@ -18,10 +18,10 @@ class TestConfirm:
         ("action", "expected"),
         [
             (lambda box: box.close(), False),
-            (lambda box: box.defaultButton().click(), False),
+            (lambda box: _find_button(box, "Skip").click(), False),
             (lambda box: _find_button(box, "Start").click(), True),
         ],
-        ids=["close", "default", "confirm"],
+        ids=["close", "decline", "confirm"],
     )
     def test_only_the_named_button_confirms(
         self,
@@ -32,7 +32,9 @@ class TestConfirm:
     ):
         def show_and_act(box: QMessageBox) -> None:
             box.show()
+            assert box.defaultButton().text() == "Skip"
             action(box)
 
         monkeypatch.setattr(QMessageBox, "exec", show_and_act)
-        assert confirm(QWidget(), "title", "text", "Start", "details") is expected
+        is_confirmed = confirm(QWidget(), "title", "text", "Start", "details", "Skip")
+        assert is_confirmed is expected

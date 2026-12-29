@@ -35,6 +35,9 @@ class NotebookManagerPresenter(AppPresenterInterface[NotebookManagerView]):
             _destination_directory = path
         self._update_destination(_destination_directory)
 
+    def get_project_subfolder(self) -> str:
+        return self.model.root_directory_notebook_subdir
+
     def _setup_view_connections(self):
         self.view.destination_selected.connect(self._update_destination)
         self.view.repository_files_selected.connect(self._copy_files_from_repository)

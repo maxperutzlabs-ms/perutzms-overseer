@@ -145,7 +145,11 @@ def main():
 
     project_manager = PROJECT_MANAGER_APP()
     project_manager.connect_on_project_loaded(
-        _create_project_path_updater(registered_apps, project_manager.view.show_error)
+        _create_project_path_updater(
+            registered_apps,
+            project_manager.view.show_error,
+            project_manager.view.confirm_create_subfolders,
+        )
     )
     main_window.register_project_manager(project_manager)
 
@@ -175,24 +179,32 @@ def _load_settings(parent: QWidget) -> dict[str, dict]:
 
 
 def _create_project_path_updater(
-    apps: dict[str, AppPresenterInterface], show_error: Callable[[str], None]
+    apps: dict[str, AppPresenterInterface],
+    show_error: Callable[[str], None],
+    confirm_create_subfolders: Callable[[str], bool],
 ) -> Callable[[pathlib.Path], ProjectLoadStatus]:
     """Create a function that updates the project path for all apps.
 
-    An error in one app does not stop the update of the others. All errors are
-    logged and shown together at the end.
+    If the project lacks subfolders that the apps use, the user is first asked whether
+    to create them. An error in one app does not stop the update of the others. All
+    errors are logged and shown together at the end.
 
     TODO: This should be replaced with a signal/event system.
 
     Args:
         apps: The apps to update, by display name.
         show_error: Function that shows an error message to the user.
+        confirm_create_subfolders: Function that shows a question to the user and
+            returns True if the missing subfolders should be created.
 
     Returns:
         A function that returns whether all, some, or no apps were updated.
     """
 
     def _update_app_project_paths(project_path: pathlib.Path) -> ProjectLoadStatus:
+        _offer_missing_subfolders(
+            project_path, apps, show_error, confirm_create_subfolders
+        )
         failures = []
         for name, app in apps.items():
             try:
@@ -227,6 +239,88 @@ def _create_project_path_updater(
         return status
 
     return _update_app_project_paths
+
+
+def _offer_missing_subfolders(
+    project_path: pathlib.Path,
+    apps: dict[str, AppPresenterInterface],
+    show_error: Callable[[str], None],
+    confirm_create_subfolders: Callable[[str], bool],
+) -> None:
+    """Ask once whether to create the subfolders that the apps use but are missing."""
+    if not project_path.is_dir():
+        return
+    missing: dict[str, list[str]] = {}
+    for name, app in apps.items():
+        subfolder = app.get_project_subfolder()
+        if subfolder is None or (project_path / subfolder).is_dir():
+            continue
+        # A full path or ".." in the settings can lead out of the project
+        if (
+            not (project_path / subfolder)
+            .resolve()
+            .is_relative_to(project_path.resolve())
+        ):
+            LOGGER.warning(
+                "The folder %r in the settings of the %s does not exist and is not"
+                " inside the project, so the app does not offer to create it.",
+                subfolder,
+                name,
+            )
+            continue
+        missing.setdefault(subfolder, []).append(name)
+    if not missing:
+        return
+
+    folder_list = "\n".join(
+        f"{subfolder} ({', '.join(names)})" for subfolder, names in missing.items()
+    )
+    should_create = confirm_create_subfolders(
+        f"The project {project_path.name!r} does not have these folders:\n\n"
+        f"{folder_list}\n\n"
+        "Create them? Without its folder, a tool uses the project folder instead."
+    )
+    if not should_create:
+        LOGGER.info(
+            "Missing subfolders in %s were not created: %s",
+            project_path,
+            ", ".join(missing),
+        )
+        return
+    # Creating the subfolders would also create a project that was deleted meanwhile
+    if not project_path.is_dir():
+        return
+
+    created = []
+    failures = []
+    for subfolder in missing:
+        try:
+            (project_path / subfolder).mkdir(parents=True, exist_ok=True)
+        except OSError as error:
+            LOGGER.error(
+                "Could not create the missing subfolder %s in %s: %s",
+                subfolder,
+                project_path,
+                error,
+            )
+            failures.append(f"{subfolder}: {error.strerror or error}")
+        else:
+            created.append(subfolder)
+    if created:
+        LOGGER.info(
+            "Missing subfolders in %s were created: %s",
+            project_path,
+            ", ".join(created),
+        )
+    if failures:
+        show_error(
+            f"These folders could not be created in the project"
+            f" {project_path.name!r}:\n\n"
+            + "\n".join(failures)
+            + "\n\nThe tools that need them use the project folder instead. Check that"
+            " you have permission to create folders there and that no file has the"
+            " name of a folder, then load the project again."
+        )
 
 
 if __name__ == "__main__":

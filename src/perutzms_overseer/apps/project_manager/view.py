@@ -60,6 +60,16 @@ class ProjectManagerView(QWidget):
         """Ask whether to add the project folders to a non-empty folder."""
         return confirm(self, "Folder is not empty", text, "Add folders")
 
+    def confirm_create_subfolders(self, text: str) -> bool:
+        """Ask whether to create the missing subfolders of a project."""
+        return confirm(
+            self,
+            "Project folders are missing",
+            text,
+            "Create folders",
+            cancel_text="Load without them",
+        )
+
     def _setup_ui(self):
         """Initialize the UI components."""
         self.project_select_widget = PathSelectionWidget(

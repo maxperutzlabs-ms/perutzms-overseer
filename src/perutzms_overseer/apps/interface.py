@@ -22,6 +22,13 @@ class AppPresenterInterface[ViewT: QWidget](ABC):
     def update_project_path(self, path: pathlib.Path):
         pass
 
+    def get_project_subfolder(self) -> str | None:
+        """Return the project subfolder that the app uses, relative to the project.
+
+        None (default) means that the app does not use a subfolder.
+        """
+        return None
+
     def confirm_close(self) -> bool:
         """Return True if the main window may close.
 

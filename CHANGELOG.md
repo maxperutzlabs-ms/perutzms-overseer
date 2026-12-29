@@ -9,6 +9,7 @@
 - The Fasta Manager now updates its file list after a combined FASTA file was created. The combined file and new files that contain `rev_` decoy entries are listed without a tick mark.
 - Creating a project now loads it automatically. If a tool cannot load it, an error message names the tool. If the chosen folder already exists and is not empty, the app asks before adding the project folders.
 - The "Active project" box now states when the selected folder is not the loaded project and shows the full path of the loaded project as a tooltip.
+- When a loaded project lacks a folder that a tool uses (by default `data/fasta`, `notebooks` or `data/raw`), the app now lists all missing folders in one question and offers to create them. Before, the tools used the project folder without a message. They still do if you choose "Load without them".
 
 ### Fixed
 - An error while a combined FASTA file is written or the contaminants FASTA is downloaded no longer leaves a partly written file, and an existing combined FASTA file stays unchanged.
