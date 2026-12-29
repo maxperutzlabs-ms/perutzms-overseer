@@ -67,7 +67,7 @@ class FastaManagerPresenter(AppPresenterInterface[FastaManagerView]):
 
         # Empty the list first, so that a failed scan cannot leave the old files in it
         self.model.set_destination_directory(path)
-        self.view.set_fasta_files(self.model.fasta_files_in_destination)
+        self.view.set_fasta_files({})
         self.view.set_destination(path)
         self._scan_destination_directory()
 
@@ -85,11 +85,32 @@ class FastaManagerPresenter(AppPresenterInterface[FastaManagerView]):
             self.view.show_error("Destination directory not set or does not exist")
             return
 
-        _previous_fasta_files = list(self.model.fasta_files_in_destination)
+        self._update_file_list()
+
+    def _update_file_list(self, combined_file: pathlib.Path | None = None):
+        """Scan for FASTA files and list them, keeping the existing tick marks.
+
+        New files are ticked, except files with decoy entries.
+
+        Args:
+            combined_file: The combined file that was just created or replaced. It is
+                not ticked, also if it was before.
+        """
         self.model.update_fasta_files_in_destination()
-        if set(_previous_fasta_files) == set(self.model.fasta_files_in_destination):
-            return
-        self.view.set_fasta_files(self.model.fasta_files_in_destination)
+        previous_tick_marks = self.view.get_tick_marks()
+        # The destination can be a relative path, but the save dialog returns a full one
+        if combined_file is not None:
+            combined_file = combined_file.resolve()
+        tick_marks = {}
+        for file in self.model.fasta_files_in_destination:
+            if file.resolve() == combined_file:
+                tick_marks[file.name] = False
+            else:
+                has_decoys = file in self.model.fasta_files_with_decoys
+                tick_marks[file.name] = previous_tick_marks.get(
+                    file.name, not has_decoys
+                )
+        self.view.set_fasta_files(tick_marks)
 
     def _download_contaminants_from_github(self):
         """Download the contaminants FASTA file from GitHub to the destination."""
@@ -199,6 +220,9 @@ class FastaManagerPresenter(AppPresenterInterface[FastaManagerView]):
         else:
             message = f"{label}."
         logger.info("%s (%s)", message, filename)
+        self._update_file_list(
+            combined_file=self.model.destination_directory / filename
+        )
         self.view.show_info(message)
 
     def _path_is_valid(self, path: pathlib.Path | None) -> TypeGuard[pathlib.Path]:

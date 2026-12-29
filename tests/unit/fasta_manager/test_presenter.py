@@ -8,6 +8,7 @@ import pathlib
 import profasta
 import pytest
 import requests
+from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QApplication
 
 from perutzms_overseer.apps.fasta_manager.presenter import FastaManagerPresenter
@@ -27,6 +28,11 @@ def create_project(root: pathlib.Path, *fasta_names: str) -> pathlib.Path:
 
 def fail(*args: object) -> None:
     raise PermissionError("access denied")
+
+
+def untick(presenter: FastaManagerPresenter, name: str) -> None:
+    [item] = presenter.view.file_list.findItems(name, Qt.MatchFlag.MatchExactly)
+    item.setCheckState(Qt.CheckState.Unchecked)
 
 
 @pytest.fixture
@@ -262,3 +268,63 @@ class TestFastaManagerPresenter:
         assert len(shown_errors) == 1
         assert "b.fasta" in shown_errors[0]
         assert len(shown_info) == 1
+
+    def test_scan_keeps_tick_marks_and_ticks_new_files_without_decoys(
+        self, presenter: FastaManagerPresenter, tmp_path: pathlib.Path
+    ):
+        project = create_project(tmp_path / "P1", "a.fasta", "b.fasta")
+        presenter.update_project_path(project)
+        untick(presenter, "a.fasta")
+        fasta_directory = project / "data" / "fasta"
+        for name, content in {
+            "new.fasta": ">sp|P2|B\nMSEQ\n",
+            "decoys.fasta": ">sp|P2|B\nMSEQ\n>rev_sp|P2|B\nQESM\n",
+            "invalid.fasta": "no header\n",
+        }.items():
+            (fasta_directory / name).write_text(content, encoding="utf-8")
+
+        presenter.view.destination_scan_button.click()
+
+        assert presenter.view.get_tick_marks() == {
+            "a.fasta": False,
+            "b.fasta": True,
+            "new.fasta": True,
+            "decoys.fasta": False,
+            "invalid.fasta": True,
+        }
+
+    def test_loading_another_project_does_not_inherit_tick_marks(
+        self, presenter: FastaManagerPresenter, tmp_path: pathlib.Path
+    ):
+        presenter.update_project_path(create_project(tmp_path / "P1", "a.fasta"))
+        untick(presenter, "a.fasta")
+        presenter.update_project_path(create_project(tmp_path / "P2", "a.fasta"))
+        assert presenter.view.get_selected_files() == ["a.fasta"]
+
+    @pytest.mark.parametrize(
+        ("combined_name", "loaded_path"),
+        [("new.fasta", "P1"), ("b.fasta", "P1"), ("b.fasta", "P1/../P1")],
+    )
+    def test_created_or_replaced_combined_file_is_listed_but_not_ticked(
+        self,
+        presenter: FastaManagerPresenter,
+        tmp_path: pathlib.Path,
+        combined_name: str,
+        loaded_path: str,
+    ):
+        project = create_project(tmp_path / "P1", "a.fasta", "b.fasta", "c.fasta")
+        presenter.update_project_path(tmp_path / loaded_path)
+        untick(presenter, "c.fasta")
+
+        combined_path = project / "data" / "fasta" / combined_name
+        presenter.view.combine_fasta.emit(combined_path.as_posix())
+
+        expected = {"a.fasta": True, "b.fasta": True, "c.fasta": False}
+        assert presenter.view.get_tick_marks() == expected | {combined_name: False}
+
+    def test_combined_file_in_another_folder_does_not_change_tick_marks(
+        self, presenter: FastaManagerPresenter, tmp_path: pathlib.Path
+    ):
+        presenter.update_project_path(create_project(tmp_path / "P1", "a.fasta"))
+        presenter.view.combine_fasta.emit((tmp_path / "a.fasta").as_posix())
+        assert presenter.view.get_selected_files() == ["a.fasta"]

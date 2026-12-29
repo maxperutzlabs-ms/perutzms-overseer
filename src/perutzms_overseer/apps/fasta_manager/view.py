@@ -17,10 +17,12 @@ from perutzms_overseer.widgets.path_selector import PathSelectionWidget
 
 
 class CheckedListItem(QListWidgetItem):
-    def __init__(self, filename: str):
+    def __init__(self, filename: str, checked: bool):
         super().__init__()
         self.setText(filename)
-        self.setCheckState(Qt.CheckState.Checked)
+        self.setCheckState(
+            Qt.CheckState.Checked if checked else Qt.CheckState.Unchecked
+        )
 
 
 class FastaManagerView(QWidget):
@@ -36,11 +38,14 @@ class FastaManagerView(QWidget):
         self.repository_path: str = pathlib.Path().home().as_posix()
 
     def get_selected_files(self) -> list[str]:
-        return [
-            self.file_list.item(i).text()
-            for i in range(self.file_list.count())
-            if self.file_list.item(i).checkState() == Qt.CheckState.Checked
-        ]
+        return [name for name, ticked in self.get_tick_marks().items() if ticked]
+
+    def get_tick_marks(self) -> dict[str, bool]:
+        """Return for each listed file name whether the file is ticked."""
+        items = [self.file_list.item(i) for i in range(self.file_list.count())]
+        return {
+            item.text(): item.checkState() == Qt.CheckState.Checked for item in items
+        }
 
     def get_destination(self) -> str:
         destination = self.destination_select_widget.get_path()
@@ -54,10 +59,11 @@ class FastaManagerView(QWidget):
     def set_repository_path(self, path: pathlib.Path):
         self.repository_path = path.as_posix()
 
-    def set_fasta_files(self, files: list[pathlib.Path]):
+    def set_fasta_files(self, tick_marks: dict[str, bool]):
+        """List the files, given as file names and whether each one is ticked."""
         self.file_list.clear()
-        for file in files:
-            self.file_list.addItem(CheckedListItem(file.name))
+        for filename, ticked in tick_marks.items():
+            self.file_list.addItem(CheckedListItem(filename, ticked))
 
     def show_error(self, message: str):
         QMessageBox.critical(self, "Error", message)

@@ -18,6 +18,7 @@ class FastaManagerModel:
     root_directory_fasta_subdir: str
     regex_pattern: str
     fasta_files_in_destination: list[pathlib.Path]
+    fasta_files_with_decoys: set[pathlib.Path]
     fasta_repository_path: pathlib.Path | None
     contaminants_url: str | None
     settings: FastaManagerSettings
@@ -26,6 +27,7 @@ class FastaManagerModel:
         self.destination_directory = None
         self.root_directory_fasta_subdir = ""
         self.fasta_files_in_destination = []
+        self.fasta_files_with_decoys = set()
         self.fasta_repository_path = None
         self.contaminants_url = None
         self.settings = FastaManagerSettings()
@@ -41,6 +43,7 @@ class FastaManagerModel:
         """Set the destination and forget the FASTA files of the previous one."""
         self.destination_directory = path
         self.fasta_files_in_destination = []
+        self.fasta_files_with_decoys = set()
 
     def update_fasta_files_in_destination(self):
         if self.destination_directory is None:
@@ -48,11 +51,14 @@ class FastaManagerModel:
         pattern = re.compile(self.regex_pattern)
 
         _fasta_files_in_destination = []
+        _fasta_files_with_decoys = set()
         for file in self.destination_directory.glob("*"):
             if file.is_file() and pattern.match(file.name):
-                _validate_fasta_file(file)
+                if _validate_and_find_decoys(file):
+                    _fasta_files_with_decoys.add(file)
                 _fasta_files_in_destination.append(file)
         self.fasta_files_in_destination = _fasta_files_in_destination
+        self.fasta_files_with_decoys = _fasta_files_with_decoys
 
     def contaminants_exist_in_destination(self) -> bool:
         if self.contaminants_url is None or self.destination_directory is None:
@@ -222,16 +228,21 @@ def _build_combined_database(
     return database, dropped_duplicates
 
 
-def _validate_fasta_file(path: pathlib.Path) -> None:
-    """Validate headers and sequences of a FASTA file and log warnings for issues."""
+def _validate_and_find_decoys(path: pathlib.Path) -> bool:
+    """Log warnings for issues in a FASTA file and check if it contains decoys.
+
+    Returns:
+        True if the file contains decoy entries. False if it contains none or cannot be
+        read.
+    """
     try:
         records = list(profasta.io.parse_fasta(path))
     except ValueError as error:
         logger.warning("%s", error)
-        return
+        return False
     except OSError as error:
         logger.warning("Cannot read FASTA file '%s': %s", path, error)
-        return
+        return False
 
     header_issues = profasta.validation.find_header_ascii_issues(records)
     if header_issues:
@@ -260,3 +271,4 @@ def _validate_fasta_file(path: pathlib.Path) -> None:
                 invalid_chars,
                 path,
             )
+    return any(record.header.lstrip().startswith(DECOY_TAG) for record in records)
