@@ -15,6 +15,8 @@
 - Downloading the contaminants FASTA now checks the destination folder and for an existing file before accessing the network, uses a timeout so a stalled connection does not freeze the window, and explains whether the file was not found (404), the connection failed or timed out, or the file could not be saved. An unreachable FASTA repository path now logs a warning.
 - With no FASTA file ticked, the combine buttons now ask the user to tick a file instead of opening a save dialog and reporting success without writing a file. Errors while reading or saving a combined FASTA are now shown as a clear message naming the file.
 - The Fasta Manager now keeps the tick marks when its file list is updated. Before, all files were ticked again as soon as a file was added or removed.
+- The Rawfile Analyzer no longer fails on `timsHT` file names without a trailing number, ending in `.D` or `.raw`, or containing `.d` earlier in the name. Run numbers from file names are now used only when every file in the table has one; otherwise all files are numbered by acquisition time.
+- A `regex_percentage_pattern` setting without a capturing group in parentheses is now ignored with a warning instead of failing when creating the metadata table.
 
 ## [0.4.0] - 2026-12-25
 

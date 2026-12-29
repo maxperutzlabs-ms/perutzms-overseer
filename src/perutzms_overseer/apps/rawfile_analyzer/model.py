@@ -27,10 +27,10 @@ class RawfileAnalyzerModel:
         self.raw_directory = None
         self.raw_files = []
         self.raw_file_pattern = r"(?i)^.*\.(raw|d)$"  # TODO: Move to presenter / config
+        self.settings = RawfileAnalyzerSettings()
         self.root_directory_rawfile_subdir = ""
         self.metadata_table_name = "metadata_table.tsv"
-        self.regex_percentage_pattern = ""
-        self.settings = RawfileAnalyzerSettings()
+        self.regex_percentage_pattern = self.settings.regex_percentage_pattern
 
     def apply_settings(self, data: dict) -> None:
         self.settings.update_from_dict(data)
@@ -75,17 +75,21 @@ def create_metadata_table(
         all_metadata.append(metadata)
 
     metadata_table = pd.DataFrame(all_metadata)
-    metadata_table.sort_values(by=["Acquisition time"], inplace=True)
+    metadata_table = metadata_table.sort_values(by=["Acquisition time"])
 
-    run_numbers = []
-    for i, filename in enumerate(metadata_table["Filename"], 1):
-        if "timsHT" in filename:
-            run_numbers.append(int(filename.split(".d")[0].split("_")[-1]))
-        else:
-            run_numbers.append(i)
-    metadata_table["Run number"] = run_numbers
-    # Sort again, as timsHT run numbers might be more reliable than acquisition time
-    metadata_table.sort_values(by=["Run number"], inplace=True)
+    extracted_run_numbers = [
+        _extract_run_number(filename) for filename in metadata_table["Filename"]
+    ]
+    run_numbers = [number for number in extracted_run_numbers if number is not None]
+    # Do not mix numbers from file names with positions by acquisition time
+    if len(run_numbers) == len(extracted_run_numbers):
+        metadata_table["Run number"] = run_numbers
+        # Sort again, as timsHT run numbers might be more reliable than acquisition time
+        metadata_table = metadata_table.sort_values(
+            by=["Run number", "Acquisition time"]
+        )
+    else:
+        metadata_table["Run number"] = range(1, len(metadata_table) + 1)
 
     return metadata_table
 
@@ -165,6 +169,15 @@ def _extract_injection_percentage(filename: str, pattern: str) -> float | None:
         percentage_string = regex_match.group(1)
         percentage = float(percentage_string.replace("c", "."))
         return percentage
+    return None
+
+
+def _extract_run_number(filename: str) -> int | None:
+    if "timsHT" not in filename:
+        return None
+    last_part = pathlib.Path(filename).stem.split("_")[-1]
+    if last_part.isdecimal():
+        return int(last_part)
     return None
 
 

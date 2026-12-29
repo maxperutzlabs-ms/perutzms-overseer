@@ -17,6 +17,7 @@ class TestUpdateFromDict:
         [
             (FastaManagerSettings, "regex_pattern", "*.fasta"),
             (RawfileAnalyzerSettings, "regex_percentage_pattern", "(p"),
+            (RawfileAnalyzerSettings, "regex_percentage_pattern", r"_\d+p"),
             (
                 ProjectArchivistSettings,
                 "exclusion_patterns_archive",
