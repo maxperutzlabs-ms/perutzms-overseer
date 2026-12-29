@@ -25,6 +25,8 @@
 - Fixed the typo in the Rawfile Analyzer button text ("Create rawfile metadata table").
 - Creating a project without a selected folder now shows an error message instead of doing nothing. Relative project paths are now refused when creating or loading a project.
 - After the project path field was cleared, "Create Project Directory" and "Load Project" no longer use the previous path.
+- Entering a path that does not exist or has the wrong type (a file instead of a folder) in the tools' folder fields now explains why it was not accepted, instead of silently restoring the previous path. Clicking "Reveal in file explorer" on a folder or file that no longer exists or cannot be reached now shows a short message instead of an unexpected error dialog.
+- Surrounding double quotes pasted into path fields (for example from Explorer's "Copy as path") are now removed.
 
 ## [0.4.0] - 2026-12-25
 

@@ -134,8 +134,7 @@ class ProjectManagerPresenter(AppPresenterInterface[ProjectManagerView]):
             )
             self.view.show_error(
                 f"The project path {project_path.as_posix()!r} is not a full path. "
-                "Enter it with the drive and without quotes, for example "
-                "'D:/projects/my_project'."
+                "Enter it with the drive, for example 'D:/projects/my_project'."
             )
             return None
         return project_path

@@ -7,6 +7,7 @@ from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import (
     QFileDialog,
     QHBoxLayout,
+    QMessageBox,
     QPushButton,
     QWidget,
 )
@@ -198,7 +199,9 @@ class PathSelectionWidget(QWidget):
 
     def _on_path_manually_edited(self):
         """Handle manual editing of the path."""
-        path_text = self.path_edit.text()
+        path_text = self.path_edit.text().strip()
+        if len(path_text) >= 2 and path_text[0] == path_text[-1] == '"':
+            path_text = path_text[1:-1]
         path = pathlib.Path(path_text)
 
         # If it doesn't matter if the path exists or not, set the active path directly
@@ -209,24 +212,43 @@ class PathSelectionWidget(QWidget):
                 self._set_active_path(path)
             return
 
-        # Check if the path exists and is valid
-        valid = True
-        if not os.path.exists(path_text):
-            valid = False
-        elif self.accept_file and not path.is_file():
-            valid = False
-        elif self.accept_folder and not path.is_dir():
-            valid = False
+        if not path_text:
+            self._restore_active_path()
+            return
 
-        if valid:
+        # Check if the path exists and is valid
+        reason = None
+        if not os.path.exists(path_text):
+            reason = (
+                f"The path {path.as_posix()!r} does not exist or cannot be reached. "
+                "Check the spelling or use the button to select it."
+            )
+        elif self.accept_file and not path.is_file():
+            reason = (
+                f"The path {path.as_posix()!r} is not a file. Please select a file."
+            )
+        elif self.accept_folder and not path.is_dir():
+            reason = (
+                f"The path {path.as_posix()!r} is not a folder. Please select a folder."
+            )
+
+        if reason is None:
             self._set_active_path(path)
+            return
+
+        is_edited = self._active_path is None or path != self._active_path
+        # Restore the text before opening the dialog, because losing focus can emit
+        # editingFinished again.
+        self._restore_active_path()
+        if is_edited:
+            QMessageBox.warning(self.path_edit.window(), "Invalid path", reason)
+
+    def _restore_active_path(self):
+        """Reset the text field and reveal button to the active path."""
+        if self._active_path is None:
+            self._clear_active_path()
         else:
-            # Reset the path_edit and the reveal_button by using the current state of
-            # self._active_path
-            if self._active_path is None:
-                self._clear_active_path()
-            else:
-                self._set_active_path(self._active_path)
+            self._set_active_path(self._active_path)
 
     def _clear_active_path(self):
         """If an active path is set, clear the path and emit the path_cleared signal."""
@@ -252,10 +274,13 @@ class PathSelectionWidget(QWidget):
         # In case the path has been deleted externally
         if not self._active_path.exists():
             self.reveal_button.setEnabled(False)
-            raise FileNotFoundError(
-                "Cannot reveal path in file explorer, path does not exist: "
-                f"{self._active_path.as_posix()}"
+            QMessageBox.warning(
+                self.path_edit.window(),
+                "Path not found",
+                f"Cannot reveal {self._active_path.as_posix()!r} because it no longer "
+                "exists or cannot be reached.",
             )
+            return
 
         if self._active_path.is_file():
             directory = self._active_path.parent
