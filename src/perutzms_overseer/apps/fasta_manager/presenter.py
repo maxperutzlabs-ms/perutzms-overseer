@@ -2,11 +2,12 @@ import logging
 import pathlib
 from typing import TypeGuard
 
+import requests
+
 from perutzms_overseer.apps.fasta_manager.model import FastaManagerModel
 from perutzms_overseer.apps.fasta_manager.view import FastaManagerView
 from perutzms_overseer.apps.interface import AppPresenterInterface
 from perutzms_overseer.domain.files import copy_files
-from perutzms_overseer.domain.github import github_file_exists
 
 logger = logging.getLogger(__name__)
 
@@ -72,6 +73,7 @@ class FastaManagerPresenter(AppPresenterInterface[FastaManagerView]):
 
     def _update_repository_path(self, path: pathlib.Path | None):
         if not self._path_is_valid(path):
+            logger.warning("The repository path is not valid: %s", path)
             return
         self.model.fasta_repository_path = path
         self.view.set_repository_path(path)
@@ -91,16 +93,10 @@ class FastaManagerPresenter(AppPresenterInterface[FastaManagerView]):
 
     def _download_contaminants_from_github(self):
         """Download the contaminants FASTA file from GitHub to the destination."""
-        if self.model.contaminants_url is None:
+        url = self.model.contaminants_url
+        if url is None:
             logger.warning("No contaminants FASTA file URL set")
             self.view.show_error("No contaminants FASTA file URL set!")
-            return
-        elif not github_file_exists(self.model.contaminants_url):
-            logger.error(
-                "Contaminants FASTA file not accessible on GitHub: %s",
-                self.model.contaminants_url,
-            )
-            self.view.show_error("Contaminants FASTA file not accessible on GitHub")
             return
         if not self._path_is_valid(self.model.destination_directory):
             logger.warning("Destination directory not set or does not exist")
@@ -112,8 +108,51 @@ class FastaManagerPresenter(AppPresenterInterface[FastaManagerView]):
                 "Contaminants file already exists in destination folder."
             )
             return
-        self.model.download_contaminants_from_github()
-        self._scan_destination_directory()
+        try:
+            self.model.download_contaminants_from_github()
+        except requests.exceptions.HTTPError as error:
+            if error.response is not None and error.response.status_code == 404:
+                message = (
+                    f"The contaminants file was not found at {url!r}. "
+                    "Check 'contaminants_github_url' in the settings."
+                )
+            else:
+                status = (
+                    error.response.status_code
+                    if error.response is not None
+                    else "unknown"
+                )
+                message = (
+                    f"Could not download the contaminants file from {url!r} "
+                    f"(HTTP {status}). Check 'contaminants_github_url' in the "
+                    "settings or try again later."
+                )
+            log_detail = message
+        except (requests.exceptions.Timeout, requests.exceptions.ConnectionError) as e:
+            message = (
+                "The connection failed or timed out while downloading the "
+                f"contaminants file from {url!r}. Check your network connection "
+                "and try again."
+            )
+            log_detail = f"{message} ({e})"
+        except requests.exceptions.RequestException as error:
+            message = (
+                f"Could not download the contaminants file from {url!r}: {error}. "
+                "Check 'contaminants_github_url' in the settings."
+            )
+            log_detail = message
+        except OSError as error:
+            reason = error.strerror or str(error)
+            message = (
+                "Could not save the contaminants file to "
+                f"{str(self.model.destination_directory)!r}: {reason}"
+            )
+            log_detail = message
+        else:
+            self._scan_destination_directory()
+            return
+        logger.error("%s", log_detail)
+        self.view.show_error(message)
 
     def _copy_files_from_repository(self, file_paths: list[pathlib.Path]):
         """Copy files from the repository to the destination directory."""

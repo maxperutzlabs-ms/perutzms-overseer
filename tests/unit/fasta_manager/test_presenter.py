@@ -1,10 +1,13 @@
 from __future__ import annotations
 
+import io
 import logging
+import os
 import pathlib
 
 import profasta
 import pytest
+import requests
 from PySide6.QtWidgets import QApplication
 
 from perutzms_overseer.apps.fasta_manager.presenter import FastaManagerPresenter
@@ -118,3 +121,103 @@ class TestFastaManagerPresenter:
 
         assert "locked.fasta" in caplog.text
         assert presenter.view.get_selected_files() == ["locked.fasta"]
+
+    def test_invalid_repository_path_logs_warning(
+        self,
+        presenter: FastaManagerPresenter,
+        tmp_path: pathlib.Path,
+        caplog: pytest.LogCaptureFixture,
+    ):
+        missing = tmp_path / "missing_repo"
+        with caplog.at_level(logging.WARNING):
+            presenter.apply_settings({"repository_path": str(missing)})
+
+        assert str(missing) in caplog.text
+
+    def test_contaminants_checks_destination_before_network(
+        self,
+        presenter: FastaManagerPresenter,
+        tmp_path: pathlib.Path,
+        monkeypatch: pytest.MonkeyPatch,
+        shown_errors: list[str],
+    ):
+        called = False
+
+        def fake_get(*args: object, **kwargs: object) -> requests.Response:
+            nonlocal called
+            called = True
+            raise AssertionError("network must not be called")
+
+        monkeypatch.setattr(requests, "get", fake_get)
+        presenter.view.add_contaminants_button.click()
+        assert not called
+        assert shown_errors
+
+        project = create_project(tmp_path / "P1", "contaminants_2026_01.fasta")
+        shown_info: list[str] = []
+        monkeypatch.setattr(presenter.view, "show_info", shown_info.append)
+        presenter.apply_settings(
+            {
+                "contaminants_github_url": (
+                    "https://example.org/contaminants_2026_01.fasta"
+                )
+            }
+        )
+        presenter.update_project_path(project)
+        presenter.view.add_contaminants_button.click()
+        assert not called
+        assert len(shown_info) == 1
+        assert "already exists" in shown_info[0]
+
+    @pytest.mark.parametrize(
+        ("failure", "expected_fragment"),
+        [
+            ("404", "contaminants_github_url"),
+            ("timeout", "timed out"),
+            ("connection", "connection failed"),
+            ("invalid_url", "contaminants_github_url"),
+            ("save", "save"),
+        ],
+    )
+    def test_contaminants_download_explains_failure_reason(
+        self,
+        presenter: FastaManagerPresenter,
+        tmp_path: pathlib.Path,
+        monkeypatch: pytest.MonkeyPatch,
+        shown_errors: list[str],
+        failure: str,
+        expected_fragment: str,
+    ):
+        project = create_project(tmp_path / "P1")
+        presenter.apply_settings(
+            {
+                "contaminants_github_url": (
+                    "https://example.org/contaminants_2026_01.fasta"
+                )
+            }
+        )
+        presenter.update_project_path(project)
+
+        def fake_get(*args: object, **kwargs: object) -> requests.Response:
+            if failure == "404":
+                response = requests.Response()
+                response.status_code = 404
+                return response
+            if failure == "timeout":
+                raise requests.exceptions.ReadTimeout("timed out")
+            if failure == "connection":
+                raise requests.exceptions.ConnectionError("offline")
+            if failure == "invalid_url":
+                raise requests.exceptions.MissingSchema("no scheme")
+            response = requests.Response()
+            response.status_code = 200
+            response.raw = io.BytesIO(b">sp|P1|A\nPEPTIDE\n")
+            return response
+
+        monkeypatch.setattr(requests, "get", fake_get)
+        if failure == "save":
+            monkeypatch.setattr(os, "replace", fail)
+        presenter.view.add_contaminants_button.click()
+
+        assert len(shown_errors) == 1
+        assert expected_fragment in shown_errors[0].lower()

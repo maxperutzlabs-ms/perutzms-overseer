@@ -24,6 +24,23 @@ class TestDownloadGithubFile:
         monkeypatch.setattr(requests, "get", lambda *args, **kwargs: response)
         monkeypatch.setattr(os, "replace", fail)
 
-        with pytest.raises(Exception, match="access denied"):
+        with pytest.raises(PermissionError, match="access denied"):
             download_github_file("https://example.org/a.fasta", tmp_path / "a.fasta")
         assert list(tmp_path.iterdir()) == []
+
+    def test_uses_connect_and_read_timeout(
+        self, tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch
+    ):
+        captured: dict[str, object] = {}
+
+        def fake_get(url: str, **kwargs: object) -> requests.Response:
+            captured.update(kwargs)
+            response = requests.Response()
+            response.status_code = 200
+            response.raw = io.BytesIO(b">sp|P1|A\nPEPTIDE\n")
+            return response
+
+        monkeypatch.setattr(requests, "get", fake_get)
+
+        download_github_file("https://example.org/a.fasta", tmp_path / "a.fasta")
+        assert captured["timeout"] == (5, 30)

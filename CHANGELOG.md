@@ -10,6 +10,7 @@
 - An error while a combined FASTA file is written or the contaminants FASTA is downloaded no longer leaves a partly written file, and an existing combined FASTA file stays unchanged.
 - When files are copied from the repository in the Fasta Manager or Notebook Manager, a file that is missing, exists already or cannot be read no longer stops the others. One message names the files that were copied and those that were not, with the reason. A failed copy no longer leaves a partly written file.
 - The Notebook Manager no longer reports copied notebooks if the file dialog was cancelled or nothing was copied.
+- Downloading the contaminants FASTA now checks the destination folder and for an existing file before accessing the network, uses a timeout so a stalled connection does not freeze the window, and explains whether the file was not found (404), the connection failed or timed out, or the file could not be saved. An unreachable FASTA repository path now logs a warning.
 
 ## [0.4.0] - 2026-12-25
 
