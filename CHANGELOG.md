@@ -17,6 +17,9 @@
 - The Fasta Manager now keeps the tick marks when its file list is updated. Before, all files were ticked again as soon as a file was added or removed.
 - The Rawfile Analyzer no longer fails on `timsHT` file names without a trailing number, ending in `.D` or `.raw`, or containing `.d` earlier in the name. Run numbers from file names are now used only when every file in the table has one; otherwise all files are numbered by acquisition time.
 - A `regex_percentage_pattern` setting without a capturing group in parentheses is now ignored with a warning instead of failing when creating the metadata table.
+- The Rawfile Analyzer now asks before overwriting an existing metadata table and writes it via a temporary file so the old table stays unchanged if writing fails. If writing fails because of missing permission, it tells the user to close the file (for example in Excel) or check folder permissions.
+- Unreadable raw files or folders are now skipped with a warning and listed with the reason in the final error message, instead of stopping the whole table. If no file can be read, no table is written and the user is not asked to overwrite.
+- Fixed the typo in the Rawfile Analyzer button text ("Create rawfile metadata table").
 
 ## [0.4.0] - 2026-12-25
 

@@ -44,11 +44,52 @@ class RawfileAnalyzerPresenter(AppPresenterInterface[RawfileAnalyzerView]):
             )
             self.view.show_info("No rawfiles found in selected directory.")
             return
-        self.model.export_metadata()
-        logger.info(
-            "Metadata table created in rawfile directory: %s", self.model.raw_directory
-        )
-        self.view.show_info("Metadata table created in rawfile directory.")
+
+        output_path = self.model.metadata_table_path
+        if output_path is None:
+            return
+
+        result = self.model.build_metadata_table()
+        if result.table.empty:
+            message = (
+                "No metadata table was created because no raw file could be read."
+                f"\n\n{result.summarize_skipped()}"
+            )
+            logger.error(
+                "No raw file metadata could be read in: %s", self.model.raw_directory
+            )
+            self.view.show_error(message)
+            return
+
+        if output_path.exists():
+            if not self.view.confirm_overwrite(
+                f"The file {output_path.name!r} already exists in"
+                f" {output_path.parent}. Do you want to overwrite it?"
+            ):
+                logger.info("Metadata table overwrite cancelled: %s", output_path)
+                return
+
+        try:
+            output_path = self.model.write_metadata_table(result.table)
+        except OSError as error:
+            if error.__cause__ is not None:
+                logger.error(
+                    "Could not write metadata table: %s (cause: %s)",
+                    error,
+                    error.__cause__,
+                )
+            else:
+                logger.error("Could not write metadata table: %s", error)
+            self.view.show_error(str(error))
+            return
+
+        message = f"Metadata table created: {output_path.name}."
+        if result.skipped:
+            logger.info("Metadata table created with skipped files: %s", output_path)
+            self.view.show_error(f"{message}\n\n{result.summarize_skipped()}")
+            return
+        logger.info("Metadata table created: %s", output_path)
+        self.view.show_info(message)
 
 
 if __name__ == "__main__":

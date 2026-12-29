@@ -1,11 +1,36 @@
+from __future__ import annotations
+
 import datetime
+import logging
 import pathlib
 import re
+from dataclasses import dataclass
 from enum import Enum
 
 import pandas as pd
 
 from perutzms_overseer.apps.rawfile_analyzer.settings import RawfileAnalyzerSettings
+from perutzms_overseer.domain.files import write_and_replace
+
+logger = logging.getLogger(__name__)
+
+
+@dataclass
+class MetadataTableResult:
+    """The result of reading metadata from raw files.
+
+    Attributes:
+        table: Metadata table for the readable raw files.
+        skipped: Reason for each file or folder that could not be read, by name.
+    """
+
+    table: pd.DataFrame
+    skipped: dict[str, str]
+
+    def summarize_skipped(self) -> str:
+        """Return a message listing the skipped files and why."""
+        lines = [f"{name}: {reason}" for name, reason in self.skipped.items()]
+        return "\n".join(["Skipped:", *lines])
 
 
 class RawfileType(Enum):
@@ -49,30 +74,68 @@ class RawfileAnalyzerModel:
                 raw_files.append(file)
         self.raw_files = raw_files
 
-    def export_metadata(self):
-        """Save rawfile metadata to tsv file."""
+    @property
+    def metadata_table_path(self) -> pathlib.Path | None:
+        """Return the metadata table path, or None if no folder is set."""
         if self.raw_directory is None:
-            return
-        output_path = self.raw_directory / self.metadata_table_name
-        metadata_table = create_metadata_table(
-            self.raw_files, self.regex_percentage_pattern
-        )
-        metadata_table.to_csv(output_path, sep="\t", index=False)
+            return None
+        return self.raw_directory / self.metadata_table_name
+
+    def build_metadata_table(self) -> MetadataTableResult:
+        """Read metadata for the scanned raw files."""
+        return create_metadata_table(self.raw_files, self.regex_percentage_pattern)
+
+    def write_metadata_table(self, table: pd.DataFrame) -> pathlib.Path:
+        """Write the metadata table atomically to the configured TSV file."""
+        output_path = self.metadata_table_path
+        if output_path is None:
+            raise ValueError("No rawfile directory is set.")
+        try:
+            with write_and_replace(output_path) as temporary_path:
+                table.to_csv(temporary_path, sep="\t", index=False)
+        except PermissionError as error:
+            raise PermissionError(
+                f"Could not write {output_path.name!r}. Close the file if it is open"
+                " in another program (for example Excel) and try again. Otherwise,"
+                " check that you may write to this folder."
+            ) from error
+        except OSError as error:
+            raise OSError(
+                f"Could not write {output_path.name!r}: {error.strerror or error}."
+            ) from error
+        return output_path
 
 
 def create_metadata_table(
     rawfiles: list[pathlib.Path], regex_percentage_pattern: str
-) -> pd.DataFrame:
-    """Generate raw file metadata table.
+) -> MetadataTableResult:
+    """Generate raw file metadata table, skipping files that cannot be read.
 
     Args:
         rawfiles: List of rawfiles.
         regex_percentage_pattern: Regex pattern to extract injection percentage.
+
+    Returns:
+        The metadata table for readable files and a mapping of skipped file names
+        to the reason they were skipped.
     """
     all_metadata = []
+    skipped: dict[str, str] = {}
     for rawfile in rawfiles:
-        metadata = extract_rawfile_metadata(rawfile, regex_percentage_pattern)
-        all_metadata.append(metadata)
+        try:
+            metadata = extract_rawfile_metadata(rawfile, regex_percentage_pattern)
+        except OSError as error:
+            reason = error.strerror or str(error)
+        except NotImplementedError as error:
+            reason = str(error)
+        else:
+            all_metadata.append(metadata)
+            continue
+        skipped[rawfile.name] = reason
+        logger.warning("Raw file skipped: %s (%s)", rawfile, reason)
+
+    if not all_metadata:
+        return MetadataTableResult(table=pd.DataFrame(), skipped=skipped)
 
     metadata_table = pd.DataFrame(all_metadata)
     metadata_table = metadata_table.sort_values(by=["Acquisition time"])
@@ -91,7 +154,7 @@ def create_metadata_table(
     else:
         metadata_table["Run number"] = range(1, len(metadata_table) + 1)
 
-    return metadata_table
+    return MetadataTableResult(table=metadata_table, skipped=skipped)
 
 
 def extract_rawfile_metadata(
@@ -108,9 +171,12 @@ def extract_rawfile_metadata(
     """
     rawfile_type = _get_rawfile_type(rawfile)
     if rawfile_type == RawfileType.UNKONWN:
-        raise NotImplementedError(
-            f"Rawfile metadata extraction for '{rawfile.name}' is not implemented."
-        )
+        suffix = rawfile.suffix.lower()
+        if suffix == ".raw" and rawfile.is_dir():
+            raise NotImplementedError("is a folder, but a Thermo '.raw' must be a file")
+        if suffix == ".d" and rawfile.is_file():
+            raise NotImplementedError("is a file, but a Bruker '.d' must be a folder")
+        raise NotImplementedError("is not a supported raw file")
     injection_percentage = _extract_injection_percentage(
         rawfile.name, regex_percentage_pattern
     )
@@ -127,7 +193,10 @@ def extract_rawfile_metadata(
     if rawfile.is_file():
         file_size = rawfile.stat().st_size
     else:
-        file_size = sum(f.stat().st_size for f in rawfile.rglob("*") if f.is_file())
+        file_size = 0
+        for dirpath, _, filenames in rawfile.walk(on_error=_reraise_walk_error):
+            for filename in filenames:
+                file_size += (dirpath / filename).stat().st_size
     file_size_mb = round(file_size / 1024 / 1024, 2)
 
     metadata = {
@@ -153,13 +222,18 @@ def _get_file_creation_time(filepath: pathlib.Path) -> str:
     return datetime.datetime.fromtimestamp(creation_time).strftime("%Y-%m-%d %H:%M:%S")
 
 
+def _reraise_walk_error(error: OSError) -> None:
+    raise error
+
+
 def _get_bruker_dfile_creation_time(rawfile: pathlib.Path) -> str:
-    # find the file ending with .tdf
-    tdf_file = next(rawfile.glob("*.tdf"), None)
+    # iterdir raises PermissionError, whereas glob ignores it
+    tdf_file = next(
+        (entry for entry in rawfile.iterdir() if entry.suffix.lower() == ".tdf"),
+        None,
+    )
     if tdf_file is None:
-        raise FileNotFoundError(
-            f"No '.tdf' file found in the bruker '.d' folder {rawfile}."
-        )
+        raise FileNotFoundError("contains no '.tdf' file")
     return _get_file_creation_time(tdf_file)
 
 

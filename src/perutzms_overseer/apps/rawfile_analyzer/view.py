@@ -9,6 +9,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from perutzms_overseer.widgets.dialogs import confirm
 from perutzms_overseer.widgets.path_selector import PathSelectionWidget
 
 
@@ -33,6 +34,10 @@ class RawfileAnalyzerView(QWidget):
     def show_info(self, message: str):
         QMessageBox.information(self, "Info", message, QMessageBox.StandardButton.Ok)
 
+    def confirm_overwrite(self, text: str) -> bool:
+        """Ask whether to overwrite an existing metadata table."""
+        return confirm(self, "Overwrite metadata table", text, "Overwrite")
+
     def _setup_ui(self):
         # Rawfile directory
         self.rawfile_dir_select_widget = PathSelectionWidget(
@@ -41,7 +46,7 @@ class RawfileAnalyzerView(QWidget):
             button_text="Select directory",
             placeholder_text="Select directory for analyzing rawfiles",
         )
-        self.create_metadata_table_button = QPushButton("Create rawfile metdata table")
+        self.create_metadata_table_button = QPushButton("Create rawfile metadata table")
 
         # Window layout
         action_button_layout = QHBoxLayout()
