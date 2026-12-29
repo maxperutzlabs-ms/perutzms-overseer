@@ -37,16 +37,6 @@ class FastaManagerModel:
         self.root_directory_fasta_subdir = self.settings.fasta_subdirectory
         self.contaminants_url = self.settings.contaminants_github_url
 
-    def set_regex_pattern(self, pattern: str) -> None:
-        """Set the pattern that selects FASTA files by name.
-
-        Raises:
-            re.error: If `pattern` is not a valid regular expression. The previous
-                pattern is kept.
-        """
-        re.compile(pattern)
-        self.regex_pattern = pattern
-
     def set_destination_directory(self, path: pathlib.Path) -> None:
         """Set the destination and forget the FASTA files of the previous one."""
         self.destination_directory = path

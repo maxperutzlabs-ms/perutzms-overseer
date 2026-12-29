@@ -1,5 +1,10 @@
 # Changelog
 
+## [Unreleased]
+
+### Changed
+- **Breaking:** Removed the field "Regex for FASTA selection" from the Fasta Manager. To change which files are listed, edit `regex_pattern` under `fasta_manager` in the settings file and restart the app.
+
 ## [0.4.0] - 2026-12-25
 
 **Check archives that were created with version 0.3.0 or earlier**, especially before you delete a project. They can be incomplete, in some cases although the app reported success:

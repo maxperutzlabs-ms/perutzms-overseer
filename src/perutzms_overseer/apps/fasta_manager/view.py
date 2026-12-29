@@ -5,8 +5,6 @@ from PySide6.QtWidgets import (
     QFileDialog,
     QFrame,
     QHBoxLayout,
-    QLabel,
-    QLineEdit,
     QListWidget,
     QListWidgetItem,
     QMessageBox,
@@ -28,7 +26,6 @@ class CheckedListItem(QListWidgetItem):
 class FastaManagerView(QWidget):
     destination_selected = Signal(pathlib.Path)
     repository_files_selected = Signal(list)
-    regex_changed = Signal(str)
     combine_fasta = Signal(str)
     combine_fasta_fragpipe = Signal(str)
 
@@ -54,9 +51,6 @@ class FastaManagerView(QWidget):
     def set_destination(self, path: pathlib.Path):
         self.destination_select_widget.set_path(path)
 
-    def set_regex(self, pattern: str):
-        self.regex_edit.setText(pattern)
-
     def set_repository_path(self, path: pathlib.Path):
         self.repository_path = path.as_posix()
 
@@ -80,10 +74,6 @@ class FastaManagerView(QWidget):
             placeholder_text="Select destination for copying FASTA files",
         )
 
-        # Regex pattern
-        self.regex_edit = QLineEdit("")
-        self.regex_label = QLabel("Regex for FASTA selection:")
-
         # Fasta file list
         self.file_list = QListWidget()
 
@@ -102,10 +92,6 @@ class FastaManagerView(QWidget):
         dest_layout = QHBoxLayout()
         dest_layout.addWidget(self.destination_select_widget)
 
-        regex_layout = QHBoxLayout()
-        regex_layout.addWidget(self.regex_label)
-        regex_layout.addWidget(self.regex_edit)
-
         action_layout = QHBoxLayout()
         action_layout.addWidget(self.destination_scan_button)
         action_layout.addWidget(self.add_contaminants_button)
@@ -121,7 +107,6 @@ class FastaManagerView(QWidget):
 
         main_layout = QVBoxLayout()
         main_layout.addLayout(dest_layout)
-        main_layout.addLayout(regex_layout)
         main_layout.addWidget(self.file_list)
         main_layout.addLayout(action_layout)
         main_layout.addWidget(separator)
@@ -131,7 +116,6 @@ class FastaManagerView(QWidget):
 
     def _setup_connections(self):
         self.destination_select_widget.path_changed.connect(self.destination_selected)
-        self.regex_edit.editingFinished.connect(self._on_regex_changed)
         self.add_from_repository_button.clicked.connect(self._select_repository_files)
         self.combine_fasta_button.clicked.connect(self._select_file_for_combining_fasta)
         self.combine_fragpipe_fasta_button.clicked.connect(
@@ -181,9 +165,6 @@ class FastaManagerView(QWidget):
         )
         if file_path:
             self.combine_fasta_fragpipe.emit(file_path)
-
-    def _on_regex_changed(self):
-        self.regex_changed.emit(self.regex_edit.text())
 
 
 if __name__ == "__main__":

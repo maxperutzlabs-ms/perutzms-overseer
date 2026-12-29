@@ -1,6 +1,5 @@
 import logging
 import pathlib
-import re
 from typing import TypeGuard
 
 from perutzms_overseer.apps.fasta_manager.model import FastaManagerModel
@@ -20,11 +19,9 @@ class FastaManagerPresenter(AppPresenterInterface[FastaManagerView]):
         self.model = FastaManagerModel()
 
         self._setup_view_connections()
-        self._setup_view_attributes()
 
     def apply_settings(self, settings: dict) -> None:
         self.model.apply_settings(settings)
-        self.view.set_regex(self.model.regex_pattern)
         if self.model.settings.repository_path is not None:
             self._update_repository_path(
                 pathlib.Path(self.model.settings.repository_path)
@@ -44,7 +41,6 @@ class FastaManagerPresenter(AppPresenterInterface[FastaManagerView]):
 
     def _setup_view_connections(self):
         self.view.destination_selected.connect(self._update_destination)
-        self.view.regex_changed.connect(self._update_regex)
         self.view.repository_files_selected.connect(self._copy_files_from_repository)
         self.view.destination_scan_button.clicked.connect(
             self._scan_destination_directory
@@ -54,9 +50,6 @@ class FastaManagerPresenter(AppPresenterInterface[FastaManagerView]):
         )
         self.view.combine_fasta.connect(self._create_combined_fasta_without_decoy)
         self.view.combine_fasta_fragpipe.connect(self._create_combined_fasta_with_decoy)
-
-    def _setup_view_attributes(self):
-        self.view.set_regex(self.model.regex_pattern)
 
     def _update_destination(self, path: pathlib.Path):
         if not path.exists():
@@ -75,23 +68,6 @@ class FastaManagerPresenter(AppPresenterInterface[FastaManagerView]):
         self.view.set_fasta_files(self.model.fasta_files_in_destination)
         self.view.set_destination(path)
         self._scan_destination_directory()
-
-    def _update_regex(self, regex_pattern: str):
-        """Use a new pattern, or keep the current one if the new one is invalid."""
-        try:
-            self.model.set_regex_pattern(regex_pattern)
-        except re.error as error:
-            logger.warning("Invalid regex %r ignored: %s", regex_pattern, error)
-            # Restore the text first: the dialog takes the focus from the text field,
-            # which can report its text again
-            self.view.set_regex(self.model.regex_pattern)
-            self.view.show_error(
-                f"{regex_pattern!r} is not a valid regular expression: {error}.\n\n"
-                f"The previous one is still used: {self.model.regex_pattern}\n\n"
-                r"Example that selects all files ending with .fasta: .*\.fasta$"
-            )
-            return
-        self.view.set_regex(self.model.regex_pattern)
 
     def _update_repository_path(self, path: pathlib.Path | None):
         if not self._path_is_valid(path):

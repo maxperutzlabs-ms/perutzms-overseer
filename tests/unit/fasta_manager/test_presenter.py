@@ -101,19 +101,7 @@ class TestFastaManagerPresenter:
     ):
         presenter.apply_settings({"regex_pattern": pattern})
         assert presenter.model.regex_pattern == expected
-        assert presenter.view.regex_edit.text() == expected
         assert shown_errors == []
-
-    def test_invalid_regex_is_reported_and_the_last_valid_one_stays(
-        self, presenter: FastaManagerPresenter, shown_errors: list[str]
-    ):
-        presenter.view.regex_edit.setText("*.fasta")
-        presenter.view.regex_edit.editingFinished.emit()
-
-        assert len(shown_errors) == 1
-        assert "*.fasta" in shown_errors[0]
-        assert presenter.model.regex_pattern == DEFAULT_REGEX
-        assert presenter.view.regex_edit.text() == DEFAULT_REGEX
 
     def test_unreadable_fasta_file_gives_a_warning(
         self,
