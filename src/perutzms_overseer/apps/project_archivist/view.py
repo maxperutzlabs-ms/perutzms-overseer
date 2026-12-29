@@ -12,6 +12,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from perutzms_overseer.widgets.dialogs import confirm
 from perutzms_overseer.widgets.path_selector import PathSelectionWidget
 
 
@@ -74,31 +75,11 @@ class ProjectArchivistView(QWidget):
 
     def confirm_archiving(self, text: str, details: str) -> bool:
         """Ask whether to start archiving, and return True if the user confirms it."""
-        return self._confirm("Archive project", text, "Start archiving", details)
+        return confirm(self, "Archive project", text, "Start archiving", details)
 
     def confirm_close(self, text: str) -> bool:
         """Ask whether to cancel archiving and close the app."""
-        return self._confirm("Close the app", text, "Cancel archiving and close")
-
-    def _confirm(
-        self, title: str, text: str, confirm_text: str, details: str = ""
-    ) -> bool:
-        """Return True only if the user clicks the button with `confirm_text`."""
-        box = QMessageBox(self)
-        box.setIcon(QMessageBox.Icon.Question)
-        box.setWindowTitle(title)
-        box.setTextFormat(Qt.TextFormat.PlainText)
-        box.setText(text)
-        box.setDetailedText(details)
-        confirm_button = box.addButton(confirm_text, QMessageBox.ButtonRole.AcceptRole)
-        cancel_button = box.addButton(QMessageBox.StandardButton.Cancel)
-        box.setDefaultButton(cancel_button)
-        box.setEscapeButton(cancel_button)
-        box.exec()
-        is_confirmed = box.clickedButton() is confirm_button
-        # The view would keep the dialog otherwise
-        box.deleteLater()
-        return is_confirmed
+        return confirm(self, "Close the app", text, "Cancel archiving and close")
 
     def _setup_ui(self):
         # Destination directory

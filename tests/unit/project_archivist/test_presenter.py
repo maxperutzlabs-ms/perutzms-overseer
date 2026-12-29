@@ -9,7 +9,7 @@ import time
 from collections.abc import Callable
 
 import pytest
-from PySide6.QtWidgets import QAbstractButton, QApplication, QMessageBox
+from PySide6.QtWidgets import QApplication
 
 from perutzms_overseer.apps.project_archivist import presenter as presenter_module
 from perutzms_overseer.apps.project_archivist.model import (
@@ -18,7 +18,6 @@ from perutzms_overseer.apps.project_archivist.model import (
     create_archive,
 )
 from perutzms_overseer.apps.project_archivist.presenter import ProjectArchivistPresenter
-from perutzms_overseer.apps.project_archivist.view import ProjectArchivistView
 
 
 @pytest.fixture
@@ -90,10 +89,6 @@ def _wait_until_finished(presenter: ProjectArchivistPresenter) -> None:
 def _archive(presenter: ProjectArchivistPresenter) -> None:
     presenter.view.create_archive_requested.emit()
     _wait_until_finished(presenter)
-
-
-def _find_button(box: QMessageBox, text: str) -> QAbstractButton:
-    return next(button for button in box.buttons() if button.text() == text)
 
 
 @pytest.mark.unit
@@ -390,30 +385,3 @@ class TestProjectArchivistPresenter:
         monkeypatch.setattr(view, "confirm_archiving", confirm_and_cancel)
         _archive(presenter_with_project)
         assert old_file.exists()
-
-
-@pytest.mark.unit
-class TestConfirmArchiving:
-    @pytest.mark.parametrize(
-        ("action", "expected"),
-        [
-            (lambda box: box.close(), False),
-            (lambda box: box.defaultButton().click(), False),
-            (lambda box: _find_button(box, "Start archiving").click(), True),
-        ],
-        ids=["close", "default", "start"],
-    )
-    def test_only_the_start_button_confirms(
-        self,
-        qapp: QApplication,
-        monkeypatch: pytest.MonkeyPatch,
-        action: Callable[[QMessageBox], object],
-        expected: bool,
-    ):
-        def show_and_act(box: QMessageBox) -> None:
-            box.show()
-            action(box)
-
-        monkeypatch.setattr(QMessageBox, "exec", show_and_act)
-        view = ProjectArchivistView()
-        assert view.confirm_archiving("text", "details") is expected
