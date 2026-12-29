@@ -5,6 +5,7 @@ from typing import TypeGuard
 from perutzms_overseer.apps.interface import AppPresenterInterface
 from perutzms_overseer.apps.notebook_manager.model import NotebookManagerModel
 from perutzms_overseer.apps.notebook_manager.view import NotebookManagerView
+from perutzms_overseer.domain.files import copy_files
 
 logger = logging.getLogger(__name__)
 
@@ -61,29 +62,17 @@ class NotebookManagerPresenter(AppPresenterInterface[NotebookManagerView]):
         self.view.set_repository_path(path)
 
     def _copy_files_from_repository(self, file_paths: list[pathlib.Path]):
-        """Copy a file from the repository to the destination directory."""
+        """Copy files from the repository to the destination directory."""
         if not self._path_is_valid(self.model.destination_directory):
             logger.warning("Destination directory not set or does not exist")
             self.view.show_error("Destination directory not set or does not exist")
             return
 
-        _copied_file_names = []
-        for file_path in file_paths:
-            if not self._path_is_valid(file_path):
-                logger.warning("Selected file does not exist: %s", file_path)
-                self.view.show_error(f"Selected file does not exist: {file_path}")
-                return
-
-            try:
-                self.model.copy_file_from_repository(file_path)
-                _copied_file_names.append(file_path.name)
-            except FileExistsError as error:
-                logger.warning("File already exists, skipping copy: %s", error)
-                self.view.show_info(str(error))
-
-        _file_names_str = ", ".join(_copied_file_names)
-        logger.info("Notebooks copied to destination: %s", _file_names_str)
-        self.view.show_info(f"Notebooks copied to destination:\n{_file_names_str}")
+        report = copy_files(file_paths, self.model.destination_directory)
+        if report.not_copied:
+            self.view.show_error(report.summarize())
+        else:
+            self.view.show_info(report.summarize())
 
     def _path_is_valid(self, path: pathlib.Path | None) -> TypeGuard[pathlib.Path]:
         """Check if a path is valid and exists."""

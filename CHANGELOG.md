@@ -4,9 +4,12 @@
 
 ### Changed
 - **Breaking:** Removed the field "Regex for FASTA selection" from the Fasta Manager. To change which files are listed, edit `regex_pattern` under `fasta_manager` in the settings file and restart the app.
+- The dialog for copying notebooks from the repository now shows only `.ipynb` files.
 
 ### Fixed
 - An error while a combined FASTA file is written or the contaminants FASTA is downloaded no longer leaves a partly written file, and an existing combined FASTA file stays unchanged.
+- When files are copied from the repository in the Fasta Manager or Notebook Manager, a file that is missing, exists already or cannot be read no longer stops the others. One message names the files that were copied and those that were not, with the reason. A failed copy no longer leaves a partly written file.
+- The Notebook Manager no longer reports copied notebooks if the file dialog was cancelled or nothing was copied.
 
 ## [0.4.0] - 2026-12-25
 

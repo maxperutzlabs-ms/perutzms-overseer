@@ -126,9 +126,10 @@ class FastaManagerView(QWidget):
         file_paths, _ = QFileDialog.getOpenFileNames(
             self, "Select Repository File", self.repository_path
         )
-        self.repository_files_selected.emit(
-            [pathlib.Path(file_path) for file_path in file_paths]
-        )
+        if file_paths:
+            self.repository_files_selected.emit(
+                [pathlib.Path(file_path) for file_path in file_paths]
+            )
 
     def _select_file_for_combining_fasta(self):
         filenames = self.get_selected_files()

@@ -1,7 +1,6 @@
 import logging
 import pathlib
 import re
-import shutil
 
 import profasta
 
@@ -69,19 +68,6 @@ class FastaManagerModel:
         contaminants_filename = self.contaminants_url.split("/")[-1]
         save_contaminants_as = self.destination_directory / contaminants_filename
         download_github_file(self.contaminants_url, save_contaminants_as)
-
-    def copy_file_from_repository(self, file_path: pathlib.Path):
-        """Copy a file from the repository to the destination directory.
-
-        Raises:
-            FileExistsError: If the file already exists in the destination directory.
-        """
-        if self.destination_directory is None:
-            return
-        copy_file_to = self.destination_directory / file_path.name
-        if copy_file_to.exists():
-            raise FileExistsError(f"File {copy_file_to} already exists in destination")
-        shutil.copy2(file_path, copy_file_to)
 
     def combine_fasta(
         self, selected_files: list[str], fasta_filename: str, add_decoy: bool

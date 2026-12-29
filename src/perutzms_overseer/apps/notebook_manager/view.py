@@ -70,11 +70,15 @@ class NotebookManagerView(QWidget):
 
     def _select_repository_files(self):
         file_paths, _ = QFileDialog.getOpenFileNames(
-            self, "Select notebook", self.repository_path
+            self,
+            "Select notebook",
+            self.repository_path,
+            "Jupyter notebooks (*.ipynb)",
         )
-        self.repository_files_selected.emit(
-            [pathlib.Path(file_path) for file_path in file_paths]
-        )
+        if file_paths:
+            self.repository_files_selected.emit(
+                [pathlib.Path(file_path) for file_path in file_paths]
+            )
 
 
 if __name__ == "__main__":

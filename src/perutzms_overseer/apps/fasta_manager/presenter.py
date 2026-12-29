@@ -5,6 +5,7 @@ from typing import TypeGuard
 from perutzms_overseer.apps.fasta_manager.model import FastaManagerModel
 from perutzms_overseer.apps.fasta_manager.view import FastaManagerView
 from perutzms_overseer.apps.interface import AppPresenterInterface
+from perutzms_overseer.domain.files import copy_files
 from perutzms_overseer.domain.github import github_file_exists
 
 logger = logging.getLogger(__name__)
@@ -115,25 +116,17 @@ class FastaManagerPresenter(AppPresenterInterface[FastaManagerView]):
         self._scan_destination_directory()
 
     def _copy_files_from_repository(self, file_paths: list[pathlib.Path]):
-        """Copy a file from the repository to the destination directory."""
+        """Copy files from the repository to the destination directory."""
         if not self._path_is_valid(self.model.destination_directory):
             logger.warning("Destination directory not set or does not exist")
             self.view.show_error("Destination directory not set or does not exist")
             return
 
-        for file_path in file_paths:
-            if not self._path_is_valid(file_path):
-                logger.warning("Selected file does not exist: %s", file_path)
-                self.view.show_error(f"Selected file does not exist: {file_path}")
-                return
-
-            try:
-                self.model.copy_file_from_repository(file_path)
-            except FileExistsError as error:
-                logger.warning("File already exists, skipping copy: %s", error)
-                self.view.show_info(str(error))
-            finally:
-                self._scan_destination_directory()
+        report = copy_files(file_paths, self.model.destination_directory)
+        self._scan_destination_directory()
+        # The list shows the copied files, so a message is only needed for the others
+        if report.not_copied:
+            self.view.show_error(report.summarize())
 
     def _create_combined_fasta_with_decoy(self, filename: str):
         """Combine selected FASTA files and add decoy entries."""

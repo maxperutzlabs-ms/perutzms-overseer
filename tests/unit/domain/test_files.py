@@ -2,10 +2,11 @@ from __future__ import annotations
 
 import os
 import pathlib
+import shutil
 
 import pytest
 
-from perutzms_overseer.domain.files import write_and_replace
+from perutzms_overseer.domain.files import copy_files, write_and_replace
 
 
 @pytest.mark.unit
@@ -42,3 +43,29 @@ class TestWriteAndReplace:
 
         assert path.read_text() == "old"
         assert list(tmp_path.iterdir()) == [path]
+
+
+@pytest.mark.unit
+class TestCopyFiles:
+    def test_copy_that_fails_halfway_leaves_no_file_and_does_not_stop_the_others(
+        self, tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch
+    ):
+        def copy_or_fail(source: pathlib.Path, target: pathlib.Path) -> None:
+            target.write_text("partial")
+            if source.name == "bad.fasta":
+                raise OSError("network connection lost")
+
+        monkeypatch.setattr(shutil, "copy2", copy_or_fail)
+        repository = tmp_path / "repository"
+        destination = tmp_path / "destination"
+        repository.mkdir()
+        destination.mkdir()
+        file_paths = [repository / "bad.fasta", repository / "good.fasta"]
+        for file_path in file_paths:
+            file_path.write_text("content")
+
+        report = copy_files(file_paths, destination)
+
+        assert report.copied == ["good.fasta"]
+        assert report.not_copied == {"bad.fasta": "network connection lost"}
+        assert [path.name for path in destination.iterdir()] == ["good.fasta"]
