@@ -2,6 +2,8 @@ import pathlib
 
 import requests
 
+from perutzms_overseer.domain.files import write_and_replace
+
 
 def download_github_file(download_url: str, save_path: pathlib.Path):
     """Download a file from a GitHub repository using its download URL.
@@ -15,8 +17,8 @@ def download_github_file(download_url: str, save_path: pathlib.Path):
         response = requests.get(download_url)
         response.raise_for_status()
 
-        with open(save_path, "wb") as f:
-            f.write(response.content)
+        with write_and_replace(save_path) as temporary_path:
+            temporary_path.write_bytes(response.content)
 
     except requests.exceptions.RequestException as e:
         raise Exception(f"Failed to download file: {str(e)}") from e

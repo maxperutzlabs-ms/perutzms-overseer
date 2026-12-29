@@ -5,6 +5,9 @@
 ### Changed
 - **Breaking:** Removed the field "Regex for FASTA selection" from the Fasta Manager. To change which files are listed, edit `regex_pattern` under `fasta_manager` in the settings file and restart the app.
 
+### Fixed
+- An error while a combined FASTA file is written or the contaminants FASTA is downloaded no longer leaves a partly written file, and an existing combined FASTA file stays unchanged.
+
 ## [0.4.0] - 2026-12-25
 
 **Check archives that were created with version 0.3.0 or earlier**, especially before you delete a project. They can be incomplete, in some cases although the app reported success:

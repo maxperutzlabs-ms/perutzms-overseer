@@ -1,5 +1,4 @@
 import logging
-import os
 import pathlib
 import re
 import shutil
@@ -7,6 +6,7 @@ import shutil
 import profasta
 
 from perutzms_overseer.apps.fasta_manager.settings import FastaManagerSettings
+from perutzms_overseer.domain.files import write_and_replace
 from perutzms_overseer.domain.github import download_github_file
 
 logger = logging.getLogger(__name__)
@@ -105,7 +105,9 @@ class FastaManagerModel:
 def _write_combined_fasta_file(
     fasta_paths: list[pathlib.Path], output_path: pathlib.Path, add_decoy: bool
 ):
-    """Combine multiple FASTA files into a single file and write to disk.s
+    """Combine multiple FASTA files into a single file and write to disk.
+
+    An existing output file is replaced and can also be one of the input files.
 
     Args:
         fasta_paths: List of FASTA file paths
@@ -117,20 +119,18 @@ def _write_combined_fasta_file(
         db = profasta.ProteinDatabase.from_fasta(fasta_path, header_parser="default")
         protein_dbs.append(db)
 
-    if os.path.exists(output_path):
-        os.remove(output_path)
-
-    for db in protein_dbs:
-        db.write_fasta(output_path, header_writer="default", append=True)
-    if add_decoy:
+    with write_and_replace(output_path) as temporary_path:
         for db in protein_dbs:
-            profasta.decoy.write_decoy_fasta(
-                db,
-                output_path,
-                append=True,
-                keep_nterm_methionine=True,
-                decoy_tag=DECOY_TAG,
-            )
+            db.write_fasta(temporary_path, header_writer="default", append=True)
+        if add_decoy:
+            for db in protein_dbs:
+                profasta.decoy.write_decoy_fasta(
+                    db,
+                    temporary_path,
+                    append=True,
+                    keep_nterm_methionine=True,
+                    decoy_tag=DECOY_TAG,
+                )
 
 
 def _validate_fasta_file(path: pathlib.Path) -> None:
