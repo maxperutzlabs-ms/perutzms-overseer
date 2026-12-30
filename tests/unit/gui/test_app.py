@@ -3,10 +3,11 @@ from __future__ import annotations
 import pathlib
 
 import pytest
-from PySide6.QtWidgets import QApplication, QMessageBox, QWidget
+from PySide6.QtWidgets import QApplication, QMessageBox, QPushButton, QWidget
 
 from perutzms_overseer import config
 from perutzms_overseer.apps.fasta_manager.presenter import FastaManagerPresenter
+from perutzms_overseer.apps.interface import AppPresenterInterface
 from perutzms_overseer.apps.notebook_manager.presenter import NotebookManagerPresenter
 from perutzms_overseer.apps.project_archivist.presenter import ProjectArchivistPresenter
 from perutzms_overseer.apps.project_manager.presenter import (
@@ -101,6 +102,18 @@ class TestAppList:
         presenter = app_class()
         presenter.apply_settings({})
         assert isinstance(presenter.view, QWidget)
+
+    @pytest.mark.parametrize(
+        "app_class",
+        [ProjectManagerPresenter, *(app_class for app_class, _ in APP_LIST.values())],
+    )
+    def test_every_button_has_a_tooltip(
+        self, qapp: QApplication, app_class: type[AppPresenterInterface]
+    ):
+        presenter = app_class()
+        buttons = presenter.view.findChildren(QPushButton)
+        assert buttons
+        assert [button.text() for button in buttons if not button.toolTip()] == []
 
 
 @pytest.mark.unit

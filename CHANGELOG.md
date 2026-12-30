@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Added
+- The buttons of the project bar and of all tools now have tooltips that explain what they do.
+
 ### Changed
 - **Breaking:** Removed the field "Regex for FASTA selection" from the Fasta Manager. To change which files are listed, edit `regex_pattern` under `fasta_manager` in the settings file and restart the app.
 - The dialog for copying notebooks from the repository now shows only `.ipynb` files.
@@ -26,6 +29,7 @@
 - Creating a project without a selected folder now shows an error message instead of doing nothing. Relative project paths are now refused when creating or loading a project.
 - After the project path field was cleared, "Create Project Directory" and "Load Project" no longer use the previous path.
 - Entering a path that does not exist or has the wrong type (a file instead of a folder) in the tools' folder fields now explains why it was not accepted, instead of silently restoring the previous path. Clicking "Reveal in file explorer" on a folder or file that no longer exists or cannot be reached now shows a short message instead of an unexpected error dialog.
+- The tool that is shown at startup is now also highlighted in the list of tools.
 - Surrounding double quotes pasted into path fields (for example from Explorer's "Copy as path") are now removed.
 
 ## [0.4.0] - 2026-12-25

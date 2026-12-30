@@ -31,7 +31,10 @@ class OverseerPresenter:
         self._setup_view_attributes()
 
     def register_app(self, app: AppPresenterInterface, app_name: str):
-        """Register an app and add it to the app toolbar."""
+        """Register an app and add it to the app toolbar.
+
+        The first app is selected, because its view is the one shown at startup.
+        """
         if app_name in self._app_registry:
             raise ValueError(f"App with name '{app_name}' already registered")
 
@@ -41,6 +44,8 @@ class OverseerPresenter:
         self._app_name_to_index[app_name] = self._next_app_container_index
 
         self._next_app_container_index += 1
+        if self.view.app_toolbar.count() == 1:
+            self.view.app_toolbar.setCurrentRow(0)
 
     def register_project_manager(self, manager_app: AppPresenterInterface):
         self._project_manager = manager_app

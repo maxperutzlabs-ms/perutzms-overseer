@@ -44,9 +44,20 @@ class RawfileAnalyzerView(QWidget):
             accept_folder=True,
             require_path_exists=True,
             button_text="Select directory",
+            button_tooltip=(
+                "Select the folder that contains the raw files.\n"
+                "The metadata table is also saved there."
+            ),
             placeholder_text="Select directory for analyzing rawfiles",
         )
         self.create_metadata_table_button = QPushButton("Create rawfile metadata table")
+        self.create_metadata_table_button.setToolTip(
+            "Save a table with the injected amount, acquisition time, file size\n"
+            "and run number of each raw file in the selected directory.\n"
+            "Run numbers are taken from the file names if every file is a timsHT file\n"
+            "with a number after the last '_' in its name. Otherwise, the files are\n"
+            "numbered by acquisition time."
+        )
 
         # Window layout
         action_button_layout = QHBoxLayout()

@@ -69,6 +69,17 @@ class TestOpenButtons:
 
 
 @pytest.mark.unit
+class TestRegisterApp:
+    def test_first_app_is_selected_and_shown(self, presenter: OverseerPresenter):
+        first, second = ProjectArchivistPresenter(), ProjectArchivistPresenter()
+        presenter.register_app(first, "First")
+        presenter.register_app(second, "Second")
+        selected = presenter.view.app_toolbar.selectedItems()
+        assert [item.text() for item in selected] == ["First"]
+        assert presenter.view.app_container.currentWidget() is first.view
+
+
+@pytest.mark.unit
 class TestCloseWindow:
     @pytest.mark.parametrize("answer", [True, False])
     def test_app_can_keep_the_window_open(

@@ -77,6 +77,10 @@ class FastaManagerView(QWidget):
             accept_folder=True,
             require_path_exists=True,
             button_text="Select destination",
+            button_tooltip=(
+                "Select the folder whose FASTA files are listed.\n"
+                "Copied and downloaded FASTA files are saved there."
+            ),
             placeholder_text="Select destination for copying FASTA files",
         )
 
@@ -85,13 +89,34 @@ class FastaManagerView(QWidget):
 
         # Action buttons
         self.destination_scan_button = QPushButton("Scan destination")
+        self.destination_scan_button.setToolTip(
+            "Update the list after files were changed outside the app.\n"
+            "Problems in the FASTA files are shown in the log."
+        )
         self.add_contaminants_button = QPushButton("Add contaminants from GitHub")
+        self.add_contaminants_button.setToolTip(
+            "Download the contaminants FASTA of the facility to the destination.\n"
+            "An existing file is not replaced."
+        )
         self.add_from_repository_button = QPushButton("Add FASTA from repository")
+        self.add_from_repository_button.setToolTip(
+            "Select FASTA files and copy them to the destination.\n"
+            "Existing files are not replaced."
+        )
 
         # Combine FASTA buttons
         self.combine_fasta_button = QPushButton("Create combined FASTA")
+        self.combine_fasta_button.setToolTip(
+            "Combine the ticked files into one FASTA file without adding decoys.\n"
+            "Identical entries are written only once."
+        )
         self.combine_fragpipe_fasta_button = QPushButton(
             "Create combined FASTA for FragPipe"
+        )
+        self.combine_fragpipe_fasta_button.setToolTip(
+            "Combine the ticked files into one FASTA file and add a decoy with\n"
+            "the reversed sequence and the prefix 'rev_' for each protein.\n"
+            "Identical entries are written only once."
         )
 
         # Window layout

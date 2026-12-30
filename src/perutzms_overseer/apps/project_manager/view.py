@@ -76,6 +76,10 @@ class ProjectManagerView(QWidget):
             accept_folder=True,
             require_path_exists=False,
             button_text="Select Project",
+            button_tooltip=(
+                "Select a project folder. The tools use it only after\n"
+                "you load the project."
+            ),
             placeholder_text="Select project folder ...",
             use_default_layout=False,
         )
@@ -91,7 +95,14 @@ class ProjectManagerView(QWidget):
         self.active_project_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
 
         self.create_button = QPushButton("Create Project Directory")
+        self.create_button.setToolTip(
+            "Create the selected folder with the standard project folders,\n"
+            "such as 'data' and 'notebooks', and load the project."
+        )
         self.load_button = QPushButton("Load Project")
+        self.load_button.setToolTip(
+            "Set the folders of all tools to the selected project."
+        )
 
         # Action buttons layout
         button_layout = QHBoxLayout()

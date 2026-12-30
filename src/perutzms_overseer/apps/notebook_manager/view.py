@@ -46,11 +46,16 @@ class NotebookManagerView(QWidget):
             accept_folder=True,
             require_path_exists=True,
             button_text="Select destination",
+            button_tooltip="Select the folder that notebooks are copied to.",
             placeholder_text="Select destination for copying notebook files",
         )
 
         # Action buttons
         self.add_from_repository_button = QPushButton("Copy notebook from repository")
+        self.add_from_repository_button.setToolTip(
+            "Select one or more notebooks and copy them to the destination.\n"
+            "Existing files are not replaced."
+        )
 
         # Window layout
         action_layout = QHBoxLayout()

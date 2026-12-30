@@ -87,6 +87,10 @@ class ProjectArchivistView(QWidget):
             accept_folder=True,
             require_path_exists=True,
             button_text="Select destination",
+            button_tooltip=(
+                "Select the folder in which the archive is created,\n"
+                "as a new folder with the name of the project."
+            ),
             placeholder_text="Select destination directory for archiving",
             use_default_layout=False,
         )
@@ -98,6 +102,10 @@ class ProjectArchivistView(QWidget):
             accept_folder=True,
             require_path_exists=True,
             button_text="Select project",
+            button_tooltip=(
+                "Select the project to archive.\n"
+                "This does not change the folders of the other tools."
+            ),
             placeholder_text="Select project directory that should be archived",
             use_default_layout=False,
         )
@@ -107,8 +115,17 @@ class ProjectArchivistView(QWidget):
 
         # Action buttons
         self.create_archive_button = QPushButton("Archive Project")
+        self.create_archive_button.setToolTip(
+            "Copy the project to the destination, without raw data and temporary\n"
+            "files. The project itself is not changed. Before archiving starts, you\n"
+            "see what will be skipped and can still cancel."
+        )
         self.create_archive_button.setEnabled(False)
         self.cancel_button = QPushButton("Cancel")
+        self.cancel_button.setToolTip(
+            "Stop archiving. An unfinished archive stays in the destination,\n"
+            "in a folder ending in '.incomplete'."
+        )
         self.cancel_button.setEnabled(False)
 
         # Progress

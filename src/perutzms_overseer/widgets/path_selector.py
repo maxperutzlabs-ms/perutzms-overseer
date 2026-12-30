@@ -45,6 +45,7 @@ class PathSelectionWidget(QWidget):
         allow_editing: bool = True,
         allow_drag_drop: bool = True,
         button_text: str = "Browse",
+        button_tooltip: str = "",
         placeholder_text: str = "Select path ...",
         use_default_layout: bool = True,
     ):
@@ -60,6 +61,7 @@ class PathSelectionWidget(QWidget):
             allow_editing: Whether to allow manual editing of the path.
             allow_drag_drop: Whether to allow drag & drop of paths.
             button_text: Text to display on the browse button.
+            button_tooltip: Tooltip of the browse button. Empty for no tooltip.
             placeholder_text: Placeholder text for the line edit.
             use_default_layout: Whether to use the default horizontal layout. If True,
                 the button and text edit widgets are added to a horizontal layout and
@@ -84,7 +86,13 @@ class PathSelectionWidget(QWidget):
             pkg_resources.files(icons) / "reveal-in-explorer_24x24.png"
         )
 
-        self._setup_ui(button_text, placeholder_text, allow_editing, allow_drag_drop)
+        self._setup_ui(
+            button_text,
+            button_tooltip,
+            placeholder_text,
+            allow_editing,
+            allow_drag_drop,
+        )
         self._setup_connections()
         if use_default_layout:
             self._apply_default_layout()
@@ -122,12 +130,14 @@ class PathSelectionWidget(QWidget):
     def _setup_ui(
         self,
         button_text: str,
+        button_tooltip: str,
         placeholder_text: str,
         allow_editing: bool,
         allow_drag_drop: bool,
     ):
         """Set up the user interface."""
         self.browse_button = QPushButton(button_text)
+        self.browse_button.setToolTip(button_tooltip)
 
         self.path_edit = DropPathEdit(
             accept_file=self.accept_file,
