@@ -93,16 +93,3 @@ class OverseerView(QWidget):
         right_top_layout.addWidget(self.app_container, stretch=9)
 
         self.setLayout(main_layout)
-
-
-if __name__ == "__main__":
-    import sys
-
-    from PySide6.QtWidgets import QApplication
-
-    main_app = QApplication(sys.argv)
-
-    main_window = OverseerView()
-    main_window.show()
-
-    main_app.exec()

@@ -76,16 +76,3 @@ class RawfileAnalyzerView(QWidget):
         self.create_metadata_table_button.clicked.connect(
             self.create_metadata_table_requested.emit
         )
-
-
-if __name__ == "__main__":
-    import sys
-
-    from PySide6.QtWidgets import QApplication
-
-    main_app = QApplication(sys.argv)
-
-    main_window = RawfileAnalyzerView()
-    main_window.show()
-
-    main_app.exec()

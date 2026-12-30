@@ -138,19 +138,3 @@ class ProjectManagerPresenter(AppPresenterInterface[ProjectManagerView]):
             )
             return None
         return project_path
-
-
-if __name__ == "__main__":
-    import sys
-
-    from PySide6.QtWidgets import QApplication
-
-    qt_application = QApplication(sys.argv)
-
-    main_app = ProjectManagerPresenter()
-
-    main_window = ProjectManagerPresenter()
-    main_app.update_project_path(pathlib.Path("D:/TESTING_WITH_A_LONG_NAME"))
-    main_app.view.show()
-
-    qt_application.exec()

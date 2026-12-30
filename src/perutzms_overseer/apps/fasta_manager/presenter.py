@@ -233,24 +233,3 @@ class FastaManagerPresenter(AppPresenterInterface[FastaManagerView]):
         if path is None:
             return False
         return path.exists()
-
-
-if __name__ == "__main__":
-    import sys
-
-    from PySide6.QtWidgets import QApplication
-
-    qt_application = QApplication(sys.argv)
-
-    main_app = FastaManagerPresenter()
-
-    settings = {
-        "regex_pattern": r"(?i).*\.fasta$",
-        "fasta_subdirectory": "data/fasta",
-        "contaminants_github_url": "https://raw.githubusercontent.com/maxperutzlabs-ms/perutz-ms-contaminants/refs/heads/main/contaminants_2023_03.fasta",
-    }
-    main_app.apply_settings(settings)
-    main_app.update_project_path(pathlib.Path("D:/TESTING_WITH_A_LONG_NAME"))
-    main_app.view.show()
-
-    qt_application.exec()

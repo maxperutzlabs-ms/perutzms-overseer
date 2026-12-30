@@ -82,18 +82,3 @@ class NotebookManagerPresenter(AppPresenterInterface[NotebookManagerView]):
         if path is None:
             return False
         return path.exists()
-
-
-if __name__ == "__main__":
-    import sys
-
-    from PySide6.QtWidgets import QApplication
-
-    qt_application = QApplication(sys.argv)
-
-    main_app = NotebookManagerPresenter()
-    main_app.apply_settings({"notebook_subdirectory": "notebooks"})
-    main_app.update_project_path(pathlib.Path("D:/TESTING_WITH_A_LONG_NAME"))
-    main_app.view.show()
-
-    qt_application.exec()

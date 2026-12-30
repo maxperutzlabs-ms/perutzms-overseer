@@ -164,16 +164,3 @@ class ProjectArchivistView(QWidget):
         self.project_select_widget.path_changed.connect(self.project_selected)
         self.create_archive_button.clicked.connect(self.create_archive_requested.emit)
         self.cancel_button.clicked.connect(self.cancel_requested.emit)
-
-
-if __name__ == "__main__":
-    import sys
-
-    from PySide6.QtWidgets import QApplication
-
-    main_app = QApplication(sys.argv)
-
-    main_window = ProjectArchivistView()
-    main_window.show()
-
-    main_app.exec()

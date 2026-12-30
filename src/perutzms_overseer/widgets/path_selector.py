@@ -303,21 +303,3 @@ class PathSelectionWidget(QWidget):
             raise NotImplementedError(
                 f"Revealing in file explorer is not implemented for this OS {os.name}."
             )
-
-
-if __name__ == "__main__":
-    # Example usage
-    import sys
-
-    from PySide6.QtWidgets import QApplication
-
-    app = QApplication(sys.argv)
-    path_selector = PathSelectionWidget(
-        accept_file=True,
-        require_path_exists=True,
-        allow_drag_drop=True,
-    )
-    path_selector.path_cleared.connect(lambda: print(" - Path cleared"))
-    path_selector.path_changed.connect(lambda path: print(f" - Path changed: {path}"))
-    path_selector.show()
-    sys.exit(app.exec())

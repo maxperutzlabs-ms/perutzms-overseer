@@ -84,16 +84,3 @@ class NotebookManagerView(QWidget):
             self.repository_files_selected.emit(
                 [pathlib.Path(file_path) for file_path in file_paths]
             )
-
-
-if __name__ == "__main__":
-    import sys
-
-    from PySide6.QtWidgets import QApplication
-
-    main_app = QApplication(sys.argv)
-
-    main_window = NotebookManagerView()
-    main_window.show()
-
-    main_app.exec()

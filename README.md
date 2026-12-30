@@ -58,7 +58,7 @@ The project name, entry point and version are read from `pyproject.toml`, the Py
 The release workflow (`.github/workflows/release.yml`) builds and publishes a release when a version tag is pushed. Before tagging, set the version in `pyproject.toml` and rename the `## [Unreleased]` heading in `CHANGELOG.md` to `## [<version>] - YYYY-MM-DD`. The workflow checks both and stops if they don't match the tag.
 
 ```sh
-git tag v0.4.0
+git tag -a v0.4.0 -m "Release version 0.4.0"
 git push origin v0.4.0
 ```
 

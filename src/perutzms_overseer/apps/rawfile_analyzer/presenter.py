@@ -93,17 +93,3 @@ class RawfileAnalyzerPresenter(AppPresenterInterface[RawfileAnalyzerView]):
             return
         logger.info("Metadata table created: %s", output_path)
         self.view.show_info(message)
-
-
-if __name__ == "__main__":
-    import sys
-
-    from PySide6.QtWidgets import QApplication
-
-    qt_application = QApplication(sys.argv)
-
-    main_app = RawfileAnalyzerPresenter()
-    main_app.apply_settings({})
-    main_app.view.show()
-
-    qt_application.exec()
