@@ -13,11 +13,46 @@ It is a tool of the mass spectrometry facility of the Max Perutz Labs in Vienna 
 ## Requirements
 
 - Windows
-- An internet connection at the first start of each version, and for downloading the contaminants FASTA
+- An internet connection for installing each version (for the executable, at its first start), and for downloading the contaminants FASTA
 
 You do not need to install Python.
 
 ## Installation
+
+Install the app with [uv](https://docs.astral.sh/uv/), a free tool that installs Python programs. If you cannot install uv on your computer, use the [executable](#alternative-executable) instead.
+
+### With uv (recommended)
+
+1. Install uv as described in its [installation guide](https://docs.astral.sh/uv/getting-started/installation/). If you already have uv, update it, for example with `uv self update`, because older versions may not know the Python version that the app needs.
+2. Look up the newest version on the [Releases](../../releases) page. Open a new PowerShell window and run this command, with the number of this version, for example `0.5.0`, instead of `<version>`:
+
+   ```powershell
+   uv tool install --managed-python --python 3.15 https://github.com/maxperutzlabs-ms/perutzms-overseer/archive/refs/tags/v<version>.zip
+   ```
+
+   This also downloads Python if needed.
+
+3. Start the app:
+
+   ```powershell
+   perutzms-overseer
+   ```
+
+   If PowerShell does not find this command, run `uv tool update-shell` and open a new PowerShell window.
+
+Use the same command for every later start. uv does not add the app to the Start menu.
+
+To update the app, close it and run the command of step 2 with the number of the new version. `uv tool upgrade` does not find new versions, because the address contains the version.
+
+To uninstall the app, run:
+
+```powershell
+uv tool uninstall perutzms-overseer
+```
+
+### Alternative: executable
+
+The executable does not need uv.
 
 1. Download `perutzms-overseer-<version>.exe` from the [Releases](../../releases) page.
 2. Optional: check the download. Open PowerShell in the folder of the file, run the command below and compare the result with the SHA-256 checksum that GitHub lists for the file. Upper and lower case do not matter.
@@ -28,8 +63,6 @@ You do not need to install Python.
 
 3. Double-click the file. It is not signed, so Windows SmartScreen probably shows the warning "Windows protected your PC". To continue, click "More info" and then "Run anyway".
 4. At the first start, the app downloads Python and everything else it needs. This can take a few minutes, in which you see only a console window. Do not close it. Later starts use the installed files.
-
-The console window also stays open while you use the app. It shows messages that help with troubleshooting. Closing it also closes the app.
 
 If the first start was interrupted and the app does not start anymore, run this command in the folder of the file:
 
@@ -43,7 +76,10 @@ To uninstall a version, run this command in the folder of the file, and then del
 .\perutzms-overseer-<version>.exe self remove
 ```
 
-Your settings and the log file stay in `%LOCALAPPDATA%\perutzms\perutzms-overseer`.
+### Good to know
+
+- The console or PowerShell window stays open while you use the app. It shows messages that help with troubleshooting. Closing it also closes the app.
+- Your settings and the log file are in `%LOCALAPPDATA%\perutzms\perutzms-overseer`, for both ways of installation. They stay there when you uninstall the app.
 
 ## Using the app
 
@@ -153,6 +189,6 @@ git tag -a v<version> -m "Release version <version>"
 git push origin v<version>
 ```
 
-The workflow builds and smoke tests `perutzms-overseer-<version>.exe` and attaches it to a new GitHub release, with the changelog entry as release notes.
+The workflow builds and smoke tests `perutzms-overseer-<version>.exe` and attaches it to a new GitHub release, with the changelog entry as release notes. Do not move or delete a version tag afterwards, because the uv command under [Installation](#with-uv-recommended) downloads the source archive of the tag.
 
 To test a build without releasing, run the "Build executable" workflow by hand from the Actions tab. The executable is attached to the run as the artifact `exe`.

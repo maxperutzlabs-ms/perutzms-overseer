@@ -6,6 +6,7 @@
 - The buttons of the project bar and of all tools now have tooltips that explain what they do.
 
 ### Changed
+- The recommended way to install the app is now uv, see the README. The executable is still available.
 - **Breaking:** Removed the field "Regex for FASTA selection" from the Fasta Manager. To change which files are listed, edit `regex_pattern` under `fasta_manager` in the settings file and restart the app.
 - The dialog for copying notebooks from the repository now shows only `.ipynb` files.
 - Combining FASTA files now keeps only one copy of identical duplicate entries (same identifier, header and sequence) and reports how many were dropped. Conflicting duplicates (different header or sequence, also within one file) now stop the combination with an error naming the identifiers and files. Creating a FragPipe FASTA with decoys is now refused if an input already contains `rev_` decoy entries.
