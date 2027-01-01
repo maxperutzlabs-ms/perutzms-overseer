@@ -29,6 +29,7 @@
 - Unreadable raw files or folders are now skipped with a warning and listed with the reason in the final error message, instead of stopping the whole table. If no file can be read, no table is written and the user is not asked to overwrite.
 - Fixed the typo in the Rawfile Analyzer button text ("Create rawfile metadata table").
 - Creating a project without a selected folder now shows an error message instead of doing nothing. Relative project paths are now refused when creating or loading a project.
+- After "Create Project Directory", the button "Reveal in file explorer" next to the project path is now enabled. Before, it stayed disabled until the path was entered again.
 - After the project path field was cleared, "Create Project Directory" and "Load Project" no longer use the previous path.
 - Entering a path that does not exist or has the wrong type (a file instead of a folder) in the tools' folder fields now explains why it was not accepted, instead of silently restoring the previous path. Clicking "Reveal in file explorer" on a folder or file that no longer exists or cannot be reached now shows a short message instead of an unexpected error dialog.
 - The tool that is shown at startup is now also highlighted in the list of tools.

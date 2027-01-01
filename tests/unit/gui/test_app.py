@@ -354,6 +354,7 @@ class TestCreateProject:
         apps.create(project)
 
         assert (project / "data" / "fasta").is_dir()
+        assert apps.project_manager.view.project_select_widget.reveal_button.isEnabled()
         assert apps.get_folders() == [
             project / "data" / "fasta",
             project / "notebooks",

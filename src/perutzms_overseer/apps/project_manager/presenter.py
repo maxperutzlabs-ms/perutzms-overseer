@@ -89,6 +89,9 @@ class ProjectManagerPresenter(AppPresenterInterface[ProjectManagerView]):
                     )
                     return
             self.model.create_project()
+            # Set the path again, because the reveal button is enabled only if the
+            # folder exists at that moment
+            self.view.set_project_path(project_path)
             logger.info("Project structure created at: %s", project_path)
         except Exception as e:
             logger.error("Failed to create project structure: %s", e, exc_info=True)
