@@ -1,6 +1,12 @@
 # Changelog
 
-## [Unreleased]
+## [0.5.0] - 2027-01-01
+
+**If you update from an earlier version:**
+
+- **The old executable stays installed.** Installing version 0.5, with uv or as an executable, does not remove it. To remove version 0.4, run `.\perutzms-overseer-0.4.0.exe self remove` in the folder of the file, and then delete the file.
+- **Version 0.5 starts with a new settings file** with the default settings, `%LOCALAPPDATA%\perutzms\perutzms-overseer\0.5\config.yaml`. Your settings of version 0.4 are not transferred: copy your own values, such as folder paths, from `config.yaml` in the folder `0.4`.
+- **Check archives that were created with version 0.3.0 or earlier**, especially before you delete a project, because they can be incomplete. The notes of version 0.4.0 in the [changelog](https://github.com/maxperutzlabs-ms/perutzms-overseer/blob/main/CHANGELOG.md) explain what to check.
 
 ### Added
 - The buttons of the project bar and of all tools now have tooltips that explain what they do.
@@ -17,7 +23,7 @@
 
 ### Fixed
 - An error while a combined FASTA file is written or the contaminants FASTA is downloaded no longer leaves a partly written file, and an existing combined FASTA file stays unchanged.
-- When files are copied from the repository in the Fasta Manager or Notebook Manager, a file that is missing, exists already or cannot be read no longer stops the others. One message names the files that were copied and those that were not, with the reason. A failed copy no longer leaves a partly written file.
+- When files are copied from the repository in the Fasta Manager or Notebook Manager, a file that is missing or cannot be read no longer stops the others. One message names the files that were copied and those that were not, with the reason, for example because a file exists already. A failed copy no longer leaves a partly written file.
 - The Notebook Manager no longer reports copied notebooks if the file dialog was cancelled or nothing was copied.
 - Downloading the contaminants FASTA now checks the destination folder and for an existing file before accessing the network, uses a timeout so a stalled connection does not freeze the window, and explains whether the file was not found (404), the connection failed or timed out, or the file could not be saved. An unreachable FASTA repository path now logs a warning.
 - With no FASTA file ticked, the combine buttons now ask the user to tick a file instead of opening a save dialog and reporting success without writing a file. Errors while reading or saving a combined FASTA are now shown as a clear message naming the file.
