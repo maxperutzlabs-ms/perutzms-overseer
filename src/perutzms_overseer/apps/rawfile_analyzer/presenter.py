@@ -52,7 +52,12 @@ class RawfileAnalyzerPresenter(AppPresenterInterface[RawfileAnalyzerView]):
         if output_path is None:
             return
 
-        result = self.model.build_metadata_table()
+        try:
+            result = self.model.build_metadata_table()
+        except ValueError as error:
+            logger.error("Could not create metadata table: %s", error)
+            self.view.show_error(f"No metadata table was created.\n\n{error}")
+            return
         if result.table.empty:
             message = (
                 "No metadata table was created because no raw file could be read."

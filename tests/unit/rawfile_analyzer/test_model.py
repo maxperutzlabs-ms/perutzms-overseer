@@ -83,6 +83,19 @@ class TestCreateMetadataTable:
         assert result.table["Run number"].tolist() == [1, 2]
         assert caplog.records == []
 
+    @pytest.mark.parametrize(
+        ("filename", "expected_percentage"),
+        [("sample_phospho.raw", None), ("sample_phospho_50p.raw", 50.0)],
+    )
+    def test_ignores_matches_where_an_optional_group_captures_nothing(
+        self, tmp_path: pathlib.Path, filename: str, expected_percentage: float | None
+    ):
+        rawfile = _create_rawfile(tmp_path, filename, 1_700_000_000)
+        result = create_metadata_table([rawfile], r"_(\d+)?p")
+        percentages = result.table["Sample amount injected [%]"].tolist()
+        assert percentages == [expected_percentage]
+        assert result.skipped == {}
+
     def test_skips_unreadable_files_and_logs_warnings(
         self,
         tmp_path: pathlib.Path,

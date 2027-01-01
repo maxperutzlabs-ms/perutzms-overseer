@@ -98,6 +98,28 @@ class TestRawfileAnalyzerPresenter:
         assert "broken.d: contains no '.tdf' file" in errors[0]
         assert table_path.read_text(encoding="utf-8") == "old\n"
 
+    @pytest.mark.parametrize("pattern", [r"_(\d+p)", r"_(.+)p"])
+    def test_shows_error_and_writes_no_table_when_percentage_is_not_a_number(
+        self,
+        presenter: RawfileAnalyzerPresenter,
+        tmp_path: pathlib.Path,
+        monkeypatch: pytest.MonkeyPatch,
+        pattern: str,
+    ):
+        (tmp_path / "QE_20260101_50p.raw").write_bytes(b"data")
+        presenter.apply_settings({"regex_percentage_pattern": pattern})
+
+        errors: list[str] = []
+        monkeypatch.setattr(presenter.view, "show_error", errors.append)
+
+        presenter.model.raw_directory = tmp_path
+        presenter.view.create_metadata_table_requested.emit()
+
+        assert len(errors) == 1
+        for part in ("regex_percentage_pattern", pattern, "QE_20260101_50p.raw"):
+            assert part in errors[0]
+        assert not (tmp_path / presenter.model.metadata_table_name).exists()
+
     def test_keeps_existing_table_and_shows_error_on_permission_error(
         self,
         presenter: RawfileAnalyzerPresenter,

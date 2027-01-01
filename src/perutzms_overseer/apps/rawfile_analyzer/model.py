@@ -118,6 +118,9 @@ def create_metadata_table(
     Returns:
         The metadata table for readable files and a mapping of skipped file names
         to the reason they were skipped.
+
+    Raises:
+        ValueError: If the regex pattern captures text that is not a number.
     """
     all_metadata = []
     skipped: dict[str, str] = {}
@@ -238,12 +241,22 @@ def _get_bruker_dfile_creation_time(rawfile: pathlib.Path) -> str:
 
 
 def _extract_injection_percentage(filename: str, pattern: str) -> float | None:
-    regex_match = re.search(pattern, filename)
-    if regex_match:
-        percentage_string = regex_match.group(1)
-        percentage = float(percentage_string.replace("c", "."))
-        return percentage
-    return None
+    """Return the percentage in a file name, or None if the pattern captures nothing."""
+    # An optional group can match without capturing text before the actual percentage
+    captured = (match.group(1) for match in re.finditer(pattern, filename))
+    percentage_string = next((text for text in captured if text), None)
+    if percentage_string is None:
+        return None
+    try:
+        # float() ignores underscores between digits, so '20260101_50' would be valid
+        return float(percentage_string.replace("c", ".").replace("_", " "))
+    except ValueError as error:
+        raise ValueError(
+            "The setting 'regex_percentage_pattern' of the Rawfile Analyzer does not"
+            f" fit the file names. In {filename!r}, the pattern '{pattern}' finds"
+            f" {percentage_string!r}, but this is not a number. Correct the setting so"
+            " that the parentheses contain only the number, and restart the app."
+        ) from error
 
 
 def _extract_run_number(filename: str) -> int | None:
