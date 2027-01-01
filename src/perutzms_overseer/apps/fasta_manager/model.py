@@ -102,8 +102,9 @@ def _write_combined_fasta_file(
     """Combine multiple FASTA files into a single file and write to disk.
 
     Identical duplicate entries (same identifier, header and sequence) are kept once.
-    Conflicting duplicates raise ValueError before anything is written. An existing
-    output file is replaced and can also be one of the input files.
+    Conflicting duplicates and files without entries raise ValueError before anything
+    is written. An existing output file is replaced and can also be one of the input
+    files.
 
     Args:
         fasta_paths: List of FASTA file paths.
@@ -140,11 +141,12 @@ def _write_combined_fasta_file(
 def _build_combined_database(
     fasta_paths: list[pathlib.Path], add_decoy: bool
 ) -> tuple[profasta.ProteinDatabase, int]:
-    """Read FASTA files into one database, checking decoys and duplicates."""
+    """Read FASTA files into one database, refusing empty files, decoys, conflicts."""
     header_parser = profasta.parser.get_parser("default")
     database = profasta.ProteinDatabase()
     sources: dict[str, str] = {}
     conflicts: list[str] = []
+    empty_files: list[str] = []
     decoy_files: list[str] = []
     dropped_duplicates = 0
 
@@ -157,6 +159,8 @@ def _build_combined_database(
             raise OSError(
                 f"Cannot read FASTA file {fasta_path.name!r}: {reason}"
             ) from error
+        if not records:
+            empty_files.append(fasta_path.name)
 
         for record_index, record in enumerate(records, start=1):
             try:
@@ -205,6 +209,13 @@ def _build_combined_database(
 
         if file_has_decoys:
             decoy_files.append(fasta_path.name)
+
+    if empty_files:
+        names = ", ".join(repr(name) for name in empty_files)
+        raise ValueError(
+            f"These files contain no protein entries: {names}. A download or copy may "
+            "have failed. Untick them or replace them with complete files."
+        )
 
     if decoy_files:
         names = ", ".join(repr(name) for name in decoy_files)

@@ -98,6 +98,29 @@ class TestCombineFasta:
             assert part in message
         assert output.read_text(encoding="utf-8") == "existing"
 
+    @pytest.mark.parametrize(
+        "empty_files", [{"b.fasta": ""}, {"b.fasta": "", "c.fasta": " \n\n"}]
+    )
+    def test_files_without_entries_raise_and_keep_existing_output(
+        self,
+        model: FastaManagerModel,
+        tmp_path: pathlib.Path,
+        empty_files: dict[str, str],
+    ):
+        for name, content in empty_files.items():
+            (tmp_path / name).write_text(content, encoding="utf-8")
+        model.update_fasta_files_in_destination()
+        output = tmp_path / "out.fasta"
+        output.write_text("existing", encoding="utf-8")
+
+        with pytest.raises(ValueError) as exc_info:
+            model.combine_fasta(["a.fasta", *empty_files], "out.fasta", False)
+
+        message = str(exc_info.value)
+        assert all(name in message for name in empty_files)
+        assert "a.fasta" not in message
+        assert output.read_text(encoding="utf-8") == "existing"
+
     def test_decoy_input_refused_with_decoys_and_allowed_without(
         self, model: FastaManagerModel, tmp_path: pathlib.Path
     ):
