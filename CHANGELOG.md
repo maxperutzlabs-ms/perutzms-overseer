@@ -6,7 +6,6 @@
 
 - **The old executable stays installed.** Installing version 0.5, with uv or as an executable, does not remove it. To remove version 0.4, run `.\perutzms-overseer-0.4.0.exe self remove` in the folder of the file, and then delete the file.
 - **Version 0.5 starts with a new settings file** with the default settings, `%LOCALAPPDATA%\perutzms\perutzms-overseer\0.5\config.yaml`. Your settings of version 0.4 are not transferred: copy your own values, such as folder paths, from `config.yaml` in the folder `0.4`.
-- **Check archives that were created with version 0.3.0 or earlier**, especially before you delete a project, because they can be incomplete. The notes of version 0.4.0 in the [changelog](https://github.com/maxperutzlabs-ms/perutzms-overseer/blob/main/CHANGELOG.md) explain what to check.
 
 ### Added
 - The buttons of the project bar and of all tools now have tooltips that explain what they do.
